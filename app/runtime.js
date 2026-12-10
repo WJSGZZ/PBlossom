@@ -126,6 +126,12 @@
       const b = e.target.closest('[data-i]')
       close(b ? Number(b.dataset.i) : -1)
     })
+    // 打开时焦点给第一项（方便键盘操作）；鼠标移到哪一项，焦点就跟到哪一项——
+    // 否则有的浏览器（如 Safari）把第一项的焦点也画成高亮，和鼠标悬停的那一项同时亮两个
+    menu.addEventListener('pointermove', (e) => {
+      const b = e.target.closest('.web-popover-item')
+      if (b && document.activeElement !== b) b.focus({ preventScroll: true })
+    })
     setTimeout(() => { const first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }) }, 0)
   }
 
@@ -477,18 +483,22 @@
       return exportResultImage.apply(page, args)
     }
     // 网页上还能把这一卦存成 .txt（内容与“复制文字”相同，可以再从文件导入）
-    page.openResultMenu = () => actionSheet({
-      itemList: ['复制文字', '下载记录', '导出图片', '复制链接'],
-      success: ({ tapIndex }) => {
-        if (tapIndex === 0) page.copyResult()
-        if (tapIndex === 1) downloadCurrentResult()
-        if (tapIndex === 2) page.exportResultImage()
-        if (tapIndex === 3) {
-          const url = `${location.origin}${location.pathname}?${new URLSearchParams(page.getShareParams())}`
-          wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
-        }
-      },
-    })
+    // 菜单项与小程序一致（复制文字、复制 PBC、导出图片），再加网页专有的下载记录、复制链接；
+    // 还没存进往昔的结果没有 PBC，就不显示这一项（同小程序）
+    page.openResultMenu = () => {
+      const actions = [['复制文字', () => page.copyResult()]]
+      if (page.getCurrentCastRecord()) actions.push(['复制 PBC', () => page.copyCastCode()])
+      actions.push(['下载记录', () => downloadCurrentResult()])
+      actions.push(['导出图片', () => page.exportResultImage()])
+      actions.push(['复制链接', () => {
+        const url = `${location.origin}${location.pathname}?${new URLSearchParams(page.getShareParams())}`
+        wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
+      }])
+      actionSheet({
+        itemList: actions.map((a) => a[0]),
+        success: ({ tapIndex }) => { const a = actions[tapIndex]; if (a) a[1]() },
+      })
+    }
 
     // 小程序打不开外部网页，只能复制链接；网页版点“关于”卡片直接在新标签页打开 GitHub 仓库
     page.openGithubRepo = () => window.open('https://github.com/WJSGZZ/PBlossom', '_blank', 'noopener')
@@ -542,12 +552,15 @@
       input.onchange = () => importFiles(input.files)
       input.click()
     }
+    // 在小程序菜单（从剪贴板导入、复制全部 PBC）的基础上加网页专有的文件导入、导出；
+    // “复制全部 PBC”与小程序同一份逻辑，两边的记录可以互相整段搬过去
     page.openHistoryMenu = () => actionSheet({
-      itemList: ['从文件导入', '从剪贴板导入', '导出全部记录'],
+      itemList: ['从文件导入', '从剪贴板导入', '复制全部 PBC', '导出全部记录'],
       success: ({ tapIndex }) => {
         if (tapIndex === 0) pickFiles()
         if (tapIndex === 1) page.importFromClipboard()
-        if (tapIndex === 2) exportAllRecords()
+        if (tapIndex === 2) page.copyAllCastCodes()
+        if (tapIndex === 3) exportAllRecords()
       },
     })
 

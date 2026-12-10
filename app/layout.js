@@ -13,11 +13,57 @@
         kids.forEach((el) => { el.style.gridRowEnd = '' })
         return
       }
-      kids.forEach((el) => {
-        const h = el.getBoundingClientRect().height
-        el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + GAP) / ROW))}`
-      })
+      // 先去掉上一轮的拉长，量出每张卡片本来的高度
+      kids.forEach((el) => { if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = '' } })
+      const heights = kids.map((el) => el.getBoundingClientRect().height)
+      kids.forEach((el, i) => { el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((heights[i] + GAP) / ROW))}` })
+      if (isResult(stack)) alignBottoms(kids, heights)
     })
+  }
+
+  // 结果页（梅花、六壬、小六壬）：两栏底边对齐，较矮一栏的最后一张卡片拉长（同海报的做法）。
+  // 反馈卡只有一行开关，拉长了不好看，就拉长它上面那张
+  function isResult(stack) {
+    return stack.querySelector(':scope > .hex-card, :scope > .info-card, .xlr-meta') !== null
+  }
+  function alignBottoms(kids, heights) {
+    const cols = new Map()
+    kids.forEach((el, i) => {
+      if (!el.offsetParent) return
+      const r = el.getBoundingClientRect()
+      const key = Math.round(r.left)
+      const c = cols.get(key) || { bottom: 0, items: [] }
+      c.bottom = Math.max(c.bottom, r.bottom)
+      c.items.push(i)
+      cols.set(key, c)
+    })
+    if (cols.size !== 2) return
+    const [a, b] = [...cols.values()]
+    const short = a.bottom < b.bottom ? a : b
+    const diff = Math.abs(a.bottom - b.bottom)
+    if (diff < 2) return
+    const pick = short.items.slice().reverse().find((i) => !kids[i].querySelector('.acc-seg'))
+    if (pick == null) return
+    const el = kids[pick]
+    const tall = short === a ? b : a
+    const target = tall.bottom
+    const set = (h) => {
+      el.dataset.stretch = '1'
+      el.style.minHeight = `${h}px`
+      el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + GAP) / ROW))}`
+    }
+    const bottomOf = (c) => Math.max(...c.items.map((i) => kids[i].getBoundingClientRect().bottom))
+    // 拉长的不是最后一张时，下面的卡片按 4px 一行落位，底边只能对到 4px 以内：
+    // 先拉到“不超过”另一栏，剩下的零头（0–3px）补给这一栏最后一张卡片
+    let h = heights[pick] + diff
+    set(h)
+    for (let k = 0; k < 3 && bottomOf(short) > target + 0.5; k++) { h -= ROW; set(h) }
+    const last = short.items[short.items.length - 1]
+    const rest = target - bottomOf(short)
+    if (rest > 0.5) {
+      if (last === pick) set(h + rest)
+      else { kids[last].dataset.stretch = '1'; kids[last].style.minHeight = `${heights[last] + rest}px` }
+    }
   }
 
   let pending = false

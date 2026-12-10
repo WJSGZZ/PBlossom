@@ -211,7 +211,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .history-screen { left: var(--side); padding-top: var(--top) !important; }
   /* 结果页：返回和“⋯”放在页头的位置，内容从下面开始 */
   .result-bar { top: var(--top) !important; left: calc(var(--side) + var(--gutter)); right: var(--gutter); }
-  .page:has(> .stack > .hex-card), .page:has(> .stack > .info-card) { padding-top: calc(var(--top) + 64 * var(--rpx) + 36 * var(--rpx)) !important; }
+  .page:has(> .stack > .hex-card), .page:has(> .stack > .info-card), .page:has(> .stack .xlr-meta) { padding-top: calc(var(--top) + 64 * var(--rpx) + 36 * var(--rpx)) !important; }
   /* 电脑上没有底部页签栏，页面底部只留一点余量 */
   .tab-spacer { height: 32px !important; }
 }
@@ -291,6 +291,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .history-head > .segmented { width: calc(100% - var(--aside) - var(--gap-x)); }
   .page > .stack:has(> .hex-card),
   .page > .stack:has(> .info-card),
+  .page > .stack:has(.xlr-meta),
   .page > .stack:has(> .faq-panel) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -377,6 +378,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   /* 六壬结果：四柱、课体、问事在左，天地盘、四课、三传在右 */
   .stack:has(> .info-card) > .r0, .stack:has(> .info-card) > .r4, .stack:has(> .info-card) > .r5 { grid-column: 1; }
   .stack:has(> .info-card) > .r1, .stack:has(> .info-card) > .r2, .stack:has(> .info-card) > .r3 { grid-column: 2; }
+  /* 小六壬结果：落宫在左，问事、反馈在右 */
+  .stack:has(.xlr-meta) > .r0 { grid-column: 1; }
+  .stack:has(.xlr-meta) > .r1, .stack:has(.xlr-meta) > .r2 { grid-column: 2; }
+  /* 结果页两栏上下对齐（同海报）：较矮一栏的最后一张卡片拉长到与另一栏齐平（app/layout.js 设 data-stretch 和高度），
+     卡片里最后一行（脚注、“已自动保存”）贴到底部 */
+  .page > .stack > [data-stretch] { display: flex; flex-direction: column; }
+  .page > .stack > [data-stretch] > :last-child { margin-top: auto; }
+  /* 问事的输入框本来 flex: 1，拉长后会把多出的高度吃掉、提示字跑到中间；这里不让它长 */
+  .page > .stack > [data-stretch] .input-wrap { flex: 0 0 auto; }
   /* 时令：左栏是日期、四柱、节气；右栏上面是时间和真太阳时（与左边的大日期同一行、上下居中），下面是月历。
      日期和时间原本包在同一个小 .stack 里，这里让它不占盒子，两块分别排进两栏 */
   .page > .stack:has(> .month-card) {
