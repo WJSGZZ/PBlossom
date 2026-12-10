@@ -5,6 +5,13 @@
   const { createApp, reactive, nextTick } = Vue
   const STORE_PREFIX = 'pblossom:'
   const root = () => document.getElementById('app')
+  // 安卓版（Capacitor 壳）在 runtime 之前放好 window.PBHost，把复制、保存、震动、深浅色交给系统；
+  // 网页上没有它，下面每处都照原来的浏览器做法
+  const host = window.PBHost || null
+  // 最近一次是用鼠标、手指还是键盘操作的：菜单据此决定要不要先把焦点放在第一项
+  let lastPointer = 'mouse'
+  document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse' }, true)
+  document.addEventListener('keydown', () => { lastPointer = 'keyboard' }, true)
 
   // ── 小弹层：提示、加载、对话框、操作菜单、图片预览 ─────────────────────────
 
@@ -128,11 +135,13 @@
     })
     // 打开时焦点给第一项（方便键盘操作）；鼠标移到哪一项，焦点就跟到哪一项——
     // 否则有的浏览器（如 Safari）把第一项的焦点也画成高亮，和鼠标悬停的那一项同时亮两个
+    // 手机上用手指点开的菜单不这样做：手指没有“悬停”，先亮的第一项和手指划过时跟着亮的项都像是选中了
     menu.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return
       const b = e.target.closest('.web-popover-item')
       if (b && document.activeElement !== b) b.focus({ preventScroll: true })
     })
-    setTimeout(() => { const first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }) }, 0)
+    if (lastPointer === 'mouse' || lastPointer === 'keyboard') setTimeout(() => { const first = menu.querySelector('button'); if (first) first.focus({ preventScroll: true }) }, 0)
   }
 
   // 小程序里这一步是微信自带的图片菜单（转发、保存）；网页上显示图片，可以下载或复制
@@ -141,8 +150,8 @@
       <div class="web-image">
         <img src="${url}" alt="分享图片">
         <div class="web-image-actions lg">
-          <button class="web-image-btn" data-a="save">下载图片</button>
-          ${navigator.clipboard && window.ClipboardItem ? '<button class="web-image-btn" data-a="copy">复制图片</button>' : ''}
+          <button class="web-image-btn" data-a="save">${host ? '保存或分享' : '下载图片'}</button>
+          ${!host && navigator.clipboard && window.ClipboardItem ? '<button class="web-image-btn" data-a="copy">复制图片</button>' : ''}
         </div>
       </div>`)
     // 不设“关闭”按钮：点图片和按钮以外的任何地方、或按 Esc 就关掉
@@ -154,6 +163,7 @@
         if (!e.target.closest('img, .web-image-actions')) { closeLayer(el); document.removeEventListener('keydown', onKey) }
         return
       }
+      if (b.dataset.a === 'save' && host && host.saveImage) { host.saveImage(url); return }
       if (b.dataset.a === 'save') {
         const a = document.createElement('a')
         a.href = url
@@ -296,7 +306,9 @@
     }
     // 浏览器自带的控件（日期选择、滚动条）也跟着深浅
     document.documentElement.style.colorScheme = appearance === 'system' ? 'light dark' : themeOf()
+    if (host && host.onTheme) host.onTheme(effectiveDark())
   }
+  if (host && host.onTheme) darkQuery.addEventListener('change', () => host.onTheme(effectiveDark()))
   function setAppearance(mode) {
     appearance = mode
     applyAppearance()
@@ -318,11 +330,13 @@
     removeStorageSync(key) { try { localStorage.removeItem(STORE_PREFIX + key) } catch (e) {} },
     setClipboardData(opts) {
       const done = () => ok(opts, {})
+      if (host && host.copyText) { host.copyText(opts.data).then(done, () => fail(opts, {})); return }
       if (navigator.clipboard) navigator.clipboard.writeText(opts.data).then(done, () => fallbackCopy(opts.data) ? done() : fail(opts, {}))
       else if (fallbackCopy(opts.data)) done()
       else fail(opts, {})
     },
     getClipboardData(opts) {
+      if (host && host.readText) { host.readText().then((data) => ok(opts, { data }), (err) => fail(opts, err)); return }
       if (!navigator.clipboard || !navigator.clipboard.readText) { fail(opts, { errMsg: 'unsupported' }); return }
       navigator.clipboard.readText().then((data) => ok(opts, { data }), (err) => fail(opts, err))
     },
@@ -362,7 +376,14 @@
       if (!navigator.geolocation) { fail(opts, { errMsg: 'unsupported' }); return }
       navigator.geolocation.getCurrentPosition(
         (p) => ok(opts, { latitude: p.coords.latitude, longitude: p.coords.longitude }),
-        (err) => fail(opts, { errMsg: err.message }),
+        (err) => {
+          fail(opts, { errMsg: err.message })
+          // 小程序那边只说“获取失败”；网页把原因说清楚（替换掉刚弹的那句），用户才知道去哪里打开定位
+          const why = err.code === 1 ? '浏览器没有定位权限：在地址栏左侧的网站设置里允许“位置”'
+            : err.code === 2 ? (host ? '定位不可用：请打开手机的定位服务' : '定位不可用：请在系统设置的“定位服务”里允许这个浏览器使用定位')
+            : '定位超时，请稍后再试'
+          toast(why, 4000)
+        },
         { timeout: 10000, maximumAge: 600000 })
     },
     base64ToArrayBuffer(b64) {
@@ -372,7 +393,7 @@
       return bytes.buffer
     },
     loadFontFace(opts) { ok(opts, {}) },
-    vibrateShort() {},
+    vibrateShort() { if (host && host.vibrate) host.vibrate() },
   }
   function fallbackCopy(text) {
     const t = document.createElement('textarea')
@@ -488,10 +509,10 @@
     page.openResultMenu = () => {
       const actions = [['复制文字', () => page.copyResult()]]
       if (page.getCurrentCastRecord()) actions.push(['复制 PBC', () => page.copyCastCode()])
-      actions.push(['下载记录', () => downloadCurrentResult()])
+      actions.push([host ? '保存记录' : '下载记录', () => downloadCurrentResult()])
       actions.push(['导出图片', () => page.exportResultImage()])
       actions.push(['复制链接', () => {
-        const url = `${location.origin}${location.pathname}?${new URLSearchParams(page.getShareParams())}`
+        const url = `${host && host.publicURL ? host.publicURL : location.origin + location.pathname}?${new URLSearchParams(page.getShareParams())}`
         wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
       }])
       actionSheet({
@@ -510,7 +531,7 @@
 
     // 提示：网页用自己的提示条（样子与小程序画的气泡相同）；复制成功网页没有微信那个系统提示，也在这里弹
     page.showCustomToast = (text, duration) => toast(text, duration)
-    page.showCopiedToast = (text) => toast(text)
+    page.showCopiedToast = (text) => toast(text || '已复制')
 
     // 外观里的“深色模式”：网页先把自己样式里的深色条件改好（小程序判断深浅时要问它），
     // 小程序再存好选择、换上 .app.dark
@@ -575,6 +596,7 @@
       return `${base}.txt`
     }
     function saveFile(blob, name) {
+      if (host && host.saveFile) { host.saveFile(blob, name); return }
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
       a.download = name

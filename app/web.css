@@ -8,12 +8,16 @@
 
 /* 保留单指滚动，但不开放 pinch-zoom；manipulation 实际仍允许双指缩放。 */
 html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
+/* 只上下滚：时令页节气进度条的滑轨平移后会伸出卡片右边，不裁掉的话手机上整页能左右滑（小程序的 scroll-view 只开了纵向，没这个问题）。
+   在卡片上横向裁掉伸出的滑轨（圆点走到头也还在卡片内边距里），主滚动区再禁止横向滚动兜底 */
+.card:has(.track) { overflow-x: clip; }
+.content-scroll, .history-scroll { overflow-x: hidden; }
 
 /* 同名的两份字体：后声明的小子集（界面用到的字）优先；遇到子集里没有的字（如备注），
    浏览器才去下载前面这份完整字体补上 */
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerifFull.woff2") format("woff2");
+  src: url("../assets/fonts/PBlossomSerifFull.woff2?v=fc4826cd") format("woff2");
   /* 只管汉字和中文标点：八卦符号、⋯ 之类两份字体里都没有，交给系统字体，不必为它们下载这份 */
   unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
   font-weight: 300 700;
@@ -21,7 +25,7 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
 }
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerif.woff") format("woff");
+  src: url("../assets/fonts/PBlossomSerif.woff?v=e590e3df") format("woff");
   font-weight: 300 700;
   font-display: swap;
 }
@@ -171,7 +175,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-sidebar { display: none; }
 
 @media (min-width: 900px) {
-  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，新占这类页面一屏放得下。
+  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，新启这类页面一屏放得下。
      --frame 是所有页面共用的内容区宽度，--top 是页头的固定位置：每一页的标题都在同一个地方 */
   .mp-root {
     --rpx: clamp(0.6px, calc(100vh / 1150), 0.8px);
@@ -193,7 +197,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     position: relative; width: 60px; height: 60px; border-radius: 15px;
     display: flex; align-items: center; justify-content: center; transition: background 0.25s var(--ease);
   }
-  .web-side-btn:hover { background: rgba(var(--accent-rgb), 0.06); }
+  @media (hover: hover) { .web-side-btn:hover { background: rgba(var(--accent-rgb), 0.06); } }
   .web-side-btn.on { background: rgba(var(--accent-rgb), 0.12); }
   .web-side-icon { display: block; width: 26px; height: 26px; background: var(--ink); }
   .web-side-btn.on .web-side-icon { background: var(--accent); }
@@ -270,7 +274,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   height: 44px; padding: 0 16px; border: 0; border-radius: 18px; background: none; text-align: left;
   font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; outline: none;
 }
-.web-popover-item:hover, .web-popover-item:focus-visible { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); }
+.web-popover-item:focus-visible, .web-popover-item:active { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); }
+@media (hover: hover) and (pointer: fine) { .web-popover-item:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); } }
 .web-mask-image.on { background: rgba(0, 0, 0, 0.5); }
 .web-image { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); }
 .web-image img { max-width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 120px); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
@@ -279,13 +284,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-image-actions { --float-a: rgba(255, 255, 255, 0.86); --float-b: rgba(255, 255, 255, 0.74); }
 @media (prefers-color-scheme: dark) { .web-image-actions { --float-a: rgba(58, 58, 55, 0.86); --float-b: rgba(40, 40, 38, 0.8); } }
 .web-image-btn { height: 40px; padding: 0 22px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
-.web-image-btn:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.1); }
+.web-image-btn:active { background: rgba(var(--accent-rgb, 118, 118, 128), 0.1); }
+@media (hover: hover) and (pointer: fine) { .web-image-btn:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.1); } }
+/* 手指点的按钮至少 44px 高 */
+@media (pointer: coarse) { .web-image-btn { height: 46px; } .web-popover-item { height: 48px; } }
 .web-image-btn + .web-image-btn { position: relative; }
 .web-image-btn + .web-image-btn::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: rgba(118, 118, 128, 0.25); }
 
 /* ── 电脑宽屏（宽于 1100px）：两栏。结果页、时令、常见问题是瀑布流（卡片占几行由 app/layout.js 按高度算） ── */
 @media (min-width: 1100px) {
-  /* 新占右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
+  /* 新启右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
      往昔的筛选框用同样的左栏宽度，两页的切换框在同一位置、同样大小 */
   .mp-root { --now-scale: 0.63; --aside: calc(638 * var(--rpx) * var(--now-scale)); --gap-x: 40px; }
   .history-head > .segmented { width: calc(100% - var(--aside) - var(--gap-x)); }
@@ -304,7 +312,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .page > .stack:has(> .faq-panel) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .page > .stack > .page-header { grid-column: 1 / -1; }
 
-  /* 新占：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
+  /* 新启：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
      表单的外层（.form-swap）和高级设置那块面板在电脑上不占盒子（display: contents），
      里面的卡片直接排进这张两栏网格，高级设置展开的内容才能放到右栏 */
   .page > .stack:has(> .now-strip) {
@@ -339,7 +347,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     animation: page-in 0.42s var(--ease) 0.06s backwards;
   }
   /* 底色跟主题色走，与切换框里选中的那一格一样 */
-  .form-swap > .panel:has(.reveal-block) > .row:hover { background: rgba(var(--accent-rgb), 0.08); }
+  @media (hover: hover) { .form-swap > .panel:has(.reveal-block) > .row:hover { background: rgba(var(--accent-rgb), 0.08); } }
   .form-swap > .panel:has(.reveal-block) > .row .row-title { color: var(--subtle); font-size: calc(28 * var(--rpx)); }
   .form-swap > .panel:has(.reveal-block):has(.reveal-block-open) > .row { background: rgba(var(--accent-rgb), 0.12); }
   .form-swap > .panel:has(.reveal-block):has(.reveal-block-open) > .row .row-title { color: var(--ink); }

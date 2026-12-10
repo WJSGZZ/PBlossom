@@ -202,7 +202,11 @@ function render(node, scope) {
   const idExpr = a.id ? valueExpr(a.id) : "''"
 
   for (const [k, v] of Object.entries(a)) {
+    // 记录行的 data-id 也写到元素上：安卓版的左滑删除要从元素上认出是哪一条
+    if (k === 'data-id') { out.push(hasExpr(v) ? `:data-id="${esc(valueExpr(v))}"` : `data-id="${esc(v)}"`); continue }
     if (k.startsWith('wx:') || k.startsWith('data-')) continue
+    // 键盘右下角的键：小程序的 confirm-type（next / done）对应网页的 enterkeyhint，手机键盘显示“下一项”“完成”
+    if (k === 'confirm-type') { out.push(hasExpr(v) ? `:enterkeyhint="${esc(valueExpr(v))}"` : `enterkeyhint="${esc(v)}"`); continue }
     if (DROP.has(k) && !(tag === 'mp-picker' && KEEP_ON_PICKER.has(k))) continue
     if (EVENTS[k]) {
       if (k === 'bindlongpress') out.push('v-longpress')
@@ -239,3 +243,6 @@ const view = ast.children.map((c) => render(c)).join('')
 fs.writeFileSync(path.join(OUT, 'view.js'), `// 由 scripts/sync-miniprogram.mjs 从小程序 index.wxml 生成，不要手改\nwindow.__mpView = ${JSON.stringify(view)}\n`)
 
 console.log(`modules ${modules.size}, view ${view.length} chars, css ${css.length} chars → ${path.relative(process.cwd(), OUT)}`)
+
+// 生成的文件变了，index.html 里的版本号跟着换（见 scripts/stamp-assets.mjs）
+await import('./stamp-assets.mjs')

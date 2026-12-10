@@ -39,7 +39,9 @@ const base = process.env.TEST_URL || 'http://127.0.0.1:8766/'
       assert.equal(await usage.evaluate(el => el.classList.contains('faq-item-open')), true)
       assert.equal(await dots.count(), 0, '展开使用建议才消除红点')
       assert.equal(await usage.locator('.faq-unread-dot').count(), 0)
-      assert.equal(await page.evaluate(() => wx.getStorageSync('pblossom_usage_seen')), '3.0.0')
+      // 记下的是当前版本号（随 APP_VERSION 变，不写死）
+      const version = (await (await fetch(new URL('mp/bundle.js', base))).text()).match(/APP_VERSION = '([^']+)'/)[1]
+      assert.equal(await page.evaluate(() => wx.getStorageSync('pblossom_usage_seen')), version)
       await usage.locator('.faq-head').click()
       await page.waitForTimeout(450)
       assert.equal(await usage.locator('.faq-unread-dot').count(), 0, '已读后收起不再出现红点')
