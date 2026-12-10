@@ -3,8 +3,9 @@
  * 与 iOS 版同一套设计：中性暖白底、主色默认纯黑、玻璃质感卡片，
  * 全部文字使用内嵌的思源宋体子集（见 scripts/build_miniprogram_font.py）。
  * 尺寸按 iOS 的 pt × 2 换算成 rpx。
- * 文字一律墨色或灰色，不用主题色。主题色只放在非文字的元素上：按钮、开关、选中块、进度条、
- * 图标、圆点、下划线、今天的底色，以及背景游光。
+ * 文字一律墨色或灰色，不用主题色。主题色只表示状态——选中、当前、可点：按钮、开关、选中块、滑条、
+ * 图标、圆点、下划线、今天的底色，以及背景游光。展示类的图——结论卡的分数条和走势曲线、
+ * 应期柱状图的前三名和名次圆点——也用主题色；记录上的标签用墨色（Xik 2026-12-10）。
  */
 
 .mp-root {
@@ -283,11 +284,12 @@
   transition: transform 0.22s var(--ease), opacity 0.22s ease;
 }
 
-/* 圆按钮里的图标跟随主题色（玄墨主题下仍是墨色） */
+/* 圆按钮里的图标平时用墨色（深色模式下自动是近白）；主题色只留给“生效中”的状态（Xik 2026-12-10） */
 .circle-btn .icon {
   width: calc(32 * var(--rpx));
   height: calc(32 * var(--rpx));
-  background: var(--accent-text);
+  background: var(--ink);
+  transition: background-color 0.2s ease;
 }
 
 .circle-btn-press {
@@ -503,6 +505,23 @@
   font-weight: 600;
 }
 
+/* 六壬后面的测试标记：灰底实心小胶囊，紧跟在名字后面，和名字作为一组居中 */
+.seg-beta {
+  margin-left: calc(8 * var(--rpx));
+  padding: 0 calc(8 * var(--rpx)) calc(2 * var(--rpx));
+  border-radius: calc(6 * var(--rpx));
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--subtle);
+  font-size: calc(16 * var(--rpx));
+  font-weight: 600;
+  line-height: calc(24 * var(--rpx));
+  letter-spacing: calc(0.5 * var(--rpx));
+  /* 宋体汉字的字面偏下，按盒子居中时小标看着偏高：下移 calc(1 * var(--rpx))，与“六壬”字面中线对齐；
+     Beta 字面在行内也偏下，下边多留 calc(2 * var(--rpx)) 把字托到小标正中 */
+  position: relative;
+  top: calc(1 * var(--rpx));
+}
+
 /* ── 主按钮：主色胶囊，宋体大字，字距放开；不画高光边，只有一层淡淡的投影 ── */
 
 .primary-btn {
@@ -578,23 +597,53 @@
 .big-pillars .glyph-ch { font-size: calc(60 * var(--rpx)); }
 .big-pillars .glyph-dot { width: calc(24 * var(--rpx)); height: calc(24 * var(--rpx)); }
 
-.el-dot .gz-gold .glyph-dot { background: var(--gold); }
-.el-dot .gz-wood .glyph-dot { background: var(--wood); }
-.el-dot .gz-water .glyph-dot { background: var(--water); }
-.el-dot .gz-fire .glyph-dot { background: var(--fire); }
-.el-dot .gz-earth .glyph-dot { background: var(--earth); }
+.gz-gold { --el: var(--gold); }
+.gz-wood { --el: var(--wood); }
+.gz-water { --el: var(--water); }
+.gz-fire { --el: var(--fire); }
+.gz-earth { --el: var(--earth); }
 
-/* 字色、单色模式不画圆点，也不给它留位置，免得字下面空出一截 */
-.el-text .glyph-dot,
+/* 五行标记（设置里选）：圆点或爻线，颜色是五行；同时标出阴阳——
+   天干按本身，地支按第一个藏干（见 utils/elements.js）。
+   圆点：阳实心、阴空心；爻线：阳整线、阴断线，与卦里的阳爻、阴爻一样画法 */
+.el-dot .glyph-dot,
+.el-dot .tag-dot { background: var(--el, transparent); }
+.el-dot .gz-yin .glyph-dot,
+.el-dot .gz-yin .tag-dot { background: transparent; box-shadow: inset 0 0 0 calc(4.5 * var(--rpx)) var(--el); }
+.el-dot .gz-yin .tag-dot { box-shadow: inset 0 0 0 calc(4 * var(--rpx)) var(--el); }
+
+/* 爻线统一比例：按所标那个字的字号，长 0.64 字（与原来相当）、粗 0.24 字，两端圆头；阴爻断成两截，各占 43%，
+   断口 14%（与卦里阴爻的断口比例相近）。字下的横着画，行内小标竖着画在字的左边。
+   标记的 font-size 取所标字的字号，这样尺寸用 em 写一次就对所有地方成立（海报见 season-share.js 的 drawMark） */
+.glyph-dot { font-size: calc(48 * var(--rpx)); position: relative; }
+.glyph-md .glyph-dot,
+.plate-cell .glyph-dot { font-size: calc(44 * var(--rpx)); }
+.glyph-lg .glyph-dot { font-size: calc(58 * var(--rpx)); }
+.labeled .glyph-dot { font-size: calc(52 * var(--rpx)); }
+.big-pillars .glyph-dot { font-size: calc(60 * var(--rpx)); }
+.el-line .glyph-dot,
+.el-line .big-pillars .glyph-dot,
+.el-line .plate-cell .glyph-dot { width: 0.64em; height: 0.24em; border-radius: 0.12em; background: var(--el, transparent); }
+.el-line .tag-dot { order: -1; width: 0.24em; height: 0.64em; border-radius: 0.12em; background: var(--el, transparent); position: relative; top: 0.05em; }
+.el-line .gz-yin .glyph-dot,
+.el-line .gz-yin .tag-dot { background: transparent; }
+.el-line .gz-yin .glyph-dot::before,
+.el-line .gz-yin .glyph-dot::after,
+.el-line .gz-yin .tag-dot::before,
+.el-line .gz-yin .tag-dot::after { content: ''; position: absolute; border-radius: 0.12em; background: var(--el); }
+.el-line .gz-yin .glyph-dot::before,
+.el-line .gz-yin .glyph-dot::after { top: 0; bottom: 0; width: 43%; }
+.el-line .gz-yin .glyph-dot::before { left: 0; }
+.el-line .gz-yin .glyph-dot::after { right: 0; }
+.el-line .gz-yin .tag-dot::before,
+.el-line .gz-yin .tag-dot::after { left: 0; right: 0; height: 43%; }
+.el-line .gz-yin .tag-dot::before { top: 0; }
+.el-line .gz-yin .tag-dot::after { bottom: 0; }
+
+/* 单色模式不画标记，也不给它留位置，免得字下面空出一截 */
 .el-plain .glyph-dot {
   display: none;
 }
-
-.el-text .gz-gold .glyph-ch { color: var(--gold); }
-.el-text .gz-wood .glyph-ch { color: var(--wood); }
-.el-text .gz-water .glyph-ch { color: var(--water); }
-.el-text .gz-fire .glyph-ch { color: var(--fire); }
-.el-text .gz-earth .glyph-ch { color: var(--earth); }
 
 .gz-empty .glyph-ch,
 .lr-empty-mark .glyph-ch,
@@ -620,17 +669,8 @@
   display: none;
 }
 
-.el-dot .tag-dot { display: block; }
-.el-dot .gz-gold .tag-dot { background: var(--gold); }
-.el-dot .gz-wood .tag-dot { background: var(--wood); }
-.el-dot .gz-water .tag-dot { background: var(--water); }
-.el-dot .gz-fire .tag-dot { background: var(--fire); }
-.el-dot .gz-earth .tag-dot { background: var(--earth); }
-.el-text .tag-el.gz-gold { color: var(--gold); }
-.el-text .tag-el.gz-wood { color: var(--wood); }
-.el-text .tag-el.gz-water { color: var(--water); }
-.el-text .tag-el.gz-fire { color: var(--fire); }
-.el-text .tag-el.gz-earth { color: var(--earth); }
+.el-dot .tag-dot,
+.el-line .tag-dot { display: block; }
 
 /* ── 四柱 ── */
 
@@ -777,7 +817,7 @@
 
 /* ── 梅花：输入格 ── */
 
-/* 梅花、六壬切换：梅花在左、六壬在右，表单离开时滑向自己那一边、进来也从那一边进来（.swap-hide 是收着的样子）。
+/* 梅花、六壬、小六壬切换：往右边的占法切，旧表单往左退、新表单从右边进来，往左切反过来（.swap-hide 是收着的样子）。
    用过渡而不是一次性动画，连点时从当前位置接着走，不会跳。
    淡入淡出做在每一块玻璃自己身上，不做在外层：外层半透明时，里面玻璃的模糊看不到后面的画面，结束时会突然跳一下；
    数字格的外层 .tiles 只负责平移（平移不影响玻璃），淡入淡出交给每个格子 */
@@ -786,10 +826,10 @@
 .swap-slide > .tile { transition: opacity 0.2s ease, transform 0.35s var(--pop); }
 .swap-hide > .swap-item,
 .swap-hide > .swap-slide > .tile { opacity: 0; pointer-events: none; }
-.form-meihua.swap-hide > .swap-item,
-.form-meihua.swap-hide > .swap-slide { transform: translateX(calc(-48 * var(--rpx))); }
-.form-liuren.swap-hide > .swap-item,
-.form-liuren.swap-hide > .swap-slide { transform: translateX(calc(48 * var(--rpx))); }
+.swap-hide-left > .swap-item,
+.swap-hide-left > .swap-slide { transform: translateX(calc(-48 * var(--rpx))); }
+.swap-hide-right > .swap-item,
+.swap-hide-right > .swap-slide { transform: translateX(calc(48 * var(--rpx))); }
 /* 一块接一块，轻微错开（微信的样式编译器不认没有类名的 :nth-child，所以写成具体的类） */
 .swap-slide { transition-delay: 0.03s; }
 .swap-slide > .tile + .tile { transition-delay: 0.05s; }
@@ -907,8 +947,11 @@
 /* ── 梅花结果：三卦并排 ── */
 
 .hex-card {
-  display: flex;
   padding: calc(36 * var(--rpx)) calc(8 * var(--rpx)) calc(40 * var(--rpx));
+}
+
+.hex-cols {
+  display: flex;
 }
 
 .hex-col {
@@ -937,12 +980,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.hex-sub {
-  margin-top: calc(8 * var(--rpx));
-  color: var(--subtle);
-  font-size: calc(22 * var(--rpx));
 }
 
 .yao-stack {
@@ -1005,50 +1042,426 @@
   font-weight: 600;
 }
 
+/* 三栏下面一块：体用一行，四令一行四格 */
+.hex-foot {
+  margin: calc(32 * var(--rpx)) calc(24 * var(--rpx)) 0;
+  padding-top: calc(28 * var(--rpx));
+  border-top: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
 .hex-roles {
-  margin-top: calc(16 * var(--rpx));
   display: flex;
-  gap: calc(20 * var(--rpx));
+  justify-content: center;
+  gap: calc(56 * var(--rpx));
 }
 
 .tag {
   display: flex;
   align-items: center;
-  gap: calc(6 * var(--rpx));
+  gap: calc(10 * var(--rpx));
 }
 
 .tag-key {
   color: var(--subtle);
-  font-size: calc(20 * var(--rpx));
+  font-size: calc(26 * var(--rpx));
 }
 
-.ling-list {
-  margin-top: calc(28 * var(--rpx));
+.hex-roles .tag-el { font-size: calc(34 * var(--rpx)); }
+
+.hex-roles-hu { margin-top: calc(20 * var(--rpx)); }
+
+.hu-tag-rel {
+  color: var(--ink);
+  font-size: calc(30 * var(--rpx));
+  font-weight: 500;
+}
+
+.role-arrow {
+  color: var(--subtle);
+  font-size: calc(30 * var(--rpx));
+}
+
+.ling-grid {
+  margin-top: calc(32 * var(--rpx));
+  display: flex;
+}
+
+.ling-cell {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: calc(14 * var(--rpx));
-}
-
-.ling-row {
-  display: flex;
   align-items: center;
+  gap: calc(8 * var(--rpx));
 }
 
 .ling-label {
+  color: var(--subtle);
+  font-size: calc(26 * var(--rpx));
+}
+
+/* 整卦结论：大号分数 + 档位，一条进度条，一句话，初中终三段分，走势与格局 */
+.verdict-main {
+  margin-top: calc(20 * var(--rpx));
+  display: flex;
+  align-items: baseline;
+  gap: calc(12 * var(--rpx));
+}
+
+.verdict-score {
+  color: var(--ink);
+  font-size: calc(88 * var(--rpx));
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.verdict-max {
+  color: var(--subtle);
+  font-size: calc(30 * var(--rpx));
+}
+
+.verdict-grade {
+  margin-left: calc(16 * var(--rpx));
+  color: var(--ink);
+  font-size: calc(44 * var(--rpx));
+  font-weight: 600;
+}
+
+.verdict-trend-chip {
+  margin-left: auto;
+  align-self: center;
+  /* 上 calc(6 * var(--rpx)) 下 calc(8 * var(--rpx)) 时字偏上约 1px，上下相等时偏下约 1px，取中间（实测，Xik 2026-12-10） */
+  padding: calc(6.5 * var(--rpx)) calc(18 * var(--rpx)) calc(7.5 * var(--rpx));
+  border-radius: calc(999 * var(--rpx));
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--ink);
+  font-size: calc(24 * var(--rpx));
+  font-weight: 500;
+}
+
+/* 总分条：五段，像五根爻；展示类的图用主题色 */
+.verdict-segs {
+  margin-top: calc(18 * var(--rpx));
+  display: flex;
+  gap: calc(8 * var(--rpx));
+}
+.verdict-seg {
+  flex: 1;
+  height: calc(10 * var(--rpx));
+  border-radius: calc(5 * var(--rpx));
+  background: var(--hairline);
+  overflow: hidden;
+}
+.verdict-seg-fill {
+  height: 100%;
+  border-radius: calc(5 * var(--rpx));
+  background: var(--accent);
+}
+
+.verdict-text {
+  margin-top: calc(24 * var(--rpx));
+  color: var(--ink);
+  /* 总评最长 19 字加句号共 20 字，卡片内宽 calc(550 * var(--rpx))，calc(27 * var(--rpx)) 正好放进一行 */
+  font-size: calc(27 * var(--rpx));
+  line-height: 1.6;
+}
+
+/* 应期：相对第一名的长短条，沿用结论卡的填充色；偏阻不用红色 */
+/* 应期标题行：左边栏目名，右边日 / 月 / 年小分段 */
+.yq-headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.yq-unit {
+  width: calc(216 * var(--rpx));
+  height: calc(60 * var(--rpx));
+  padding: calc(4 * var(--rpx));
+}
+
+.yq-unit .seg-item { font-size: calc(24 * var(--rpx)); }
+
+.yq-unit .seg-thumb { top: calc(4 * var(--rpx)); bottom: calc(4 * var(--rpx)); left: calc(4 * var(--rpx)); }
+
+.yq-unit .seg-thumb-of3 { width: calc((100% - calc(8 * var(--rpx))) / 3); }
+
+/* 时间条 */
+.yq-strip { margin-top: calc(32 * var(--rpx)); }
+
+.yq-plot {
+  position: relative;
+  height: calc(160 * var(--rpx));
+  padding-top: calc(40 * var(--rpx));
+  box-sizing: border-box;
+}
+
+.yq-mark-past { opacity: 0.3; }
+
+/* 柱子与曲线的画布：名次数字下面的区域（宽 calc(550 * var(--rpx))、高 calc(120 * var(--rpx))），四周各多出 calc(12 * var(--rpx))，
+   圆点落在图边上时不会被画布边切掉一半 */
+.yq-canvas {
+  position: absolute;
+  left: calc(-12 * var(--rpx));
+  top: calc(28 * var(--rpx));
+  width: calc(100% + calc(24 * var(--rpx)));
+  height: calc(144 * var(--rpx));
+}
+
+/* 名次：小号数字，立在峰顶上方 */
+.yq-mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: calc(24 * var(--rpx));
+  font-weight: 600;
+}
+
+.yq-legend {
+  display: flex;
+  gap: calc(24 * var(--rpx));
+  margin-top: calc(8 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(20 * var(--rpx));
+}
+
+.yq-axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(8 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(22 * var(--rpx));
+  min-height: calc(32 * var(--rpx));
+}
+
+/* 按月的节气交界日期：对准两根柱子之间的缝 */
+.yq-axis-tick {
+  position: absolute;
+  top: calc(2 * var(--rpx));
+  transform: translateX(-50%);
+  font-size: calc(18 * var(--rpx));
+  white-space: nowrap;
+}
+
+/* 版本 B：三列等宽。间距只用三档——行内 calc(8 * var(--rpx))、行与行 calc(16 * var(--rpx))、区块之间 calc(32 * var(--rpx)) */
+.yqb-grid {
+  display: flex;
+  margin-top: calc(32 * var(--rpx));
+  padding-top: calc(32 * var(--rpx));
+  border-top: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
+.yqb-col {
+  flex: 1;
+  min-width: 0;
+  padding-left: calc(24 * var(--rpx));
+  border-left: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
+.yqb-col-first {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.yqb-head {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--rpx));
+}
+
+/* 名次：主题色实心小圆，与百分数分开，不会读成“129.6%” */
+.yqb-rank {
   width: calc(36 * var(--rpx));
+  height: calc(36 * var(--rpx));
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: calc(22 * var(--rpx));
+  font-weight: 600;
+  line-height: calc(36 * var(--rpx));
+  text-align: center;
+}
+
+.yqb-pct {
+  color: var(--ink);
+  font-size: calc(34 * var(--rpx));
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.yqb-day { margin-top: calc(16 * var(--rpx)); }
+
+.yqb-date {
+  display: block;
+  height: calc(40 * var(--rpx));
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: calc(28 * var(--rpx));
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.yqb-sub {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--rpx));
+  height: calc(44 * var(--rpx));
+  margin-top: calc(8 * var(--rpx));
+  white-space: nowrap;
+}
+
+/* 一项（“2.4–3.5”或“12.30”）整体换行，不从中间断开 */
+.yqb-today {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--rpx));
+  margin-top: calc(32 * var(--rpx));
+  padding-top: calc(32 * var(--rpx));
+  border-top: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
+.yq-gz {
+  color: var(--subtle);
+  font-size: calc(24 * var(--rpx));
+}
+
+/* 生克：细线胶囊小标签 */
+.yq-tag {
+  padding: calc(2 * var(--rpx)) calc(14 * var(--rpx));
+  border: calc(1 * var(--rpx)) solid rgba(128, 128, 128, 0.35);
+  border-radius: calc(999 * var(--rpx));
+  color: var(--ink);
+  font-size: calc(22 * var(--rpx));
+  line-height: 1.5;
+}
+
+/* 今天落在这一段里：主题色小字 */
+.yq-today {
+  color: var(--accent);
+  font-size: calc(24 * var(--rpx));
+  font-weight: 600;
+}
+
+/* 整段已过：整条变淡 */
+.yq-past { opacity: 0.45; }
+
+/* 应期卡“今天”一行沿用这两种字 */
+.verdict-trend-key {
+  color: var(--subtle);
+  font-size: calc(26 * var(--rpx));
+}
+
+.verdict-trend-val {
+  color: var(--ink);
+  font-size: calc(32 * var(--rpx));
+  font-weight: 600;
+}
+
+.verdict-plot {
+  position: relative;
+  height: calc(140 * var(--rpx));
+  /* 上面留出写分数的地方 */
+  margin: calc(72 * var(--rpx)) 0 0;
+}
+
+/* 点旁的分数：上方或下方由 numStyle 给出 */
+.verdict-plot-low { margin-bottom: calc(44 * var(--rpx)); }
+
+.verdict-plot-num {
+  position: absolute;
+  color: var(--ink);
+  font-size: calc(30 * var(--rpx));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.verdict-plot-mid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  /* 2.5 分线：用灰字色的六成，浅色、深色底上都看得清 */
+  border-top: calc(2 * var(--rpx)) dashed var(--subtle);
+  opacity: 0.6;
+}
+
+.verdict-curve {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.verdict-plot-axis {
+  display: flex;
+  margin-top: calc(24 * var(--rpx));
+}
+
+.verdict-axis-item {
+  flex: 1;
+  text-align: center;
+}
+
+.verdict-axis-label {
+  color: var(--ink);
+  font-size: calc(28 * var(--rpx));
+  font-weight: 600;
+}
+
+.verdict-axis-name {
+  margin-left: calc(8 * var(--rpx));
   color: var(--subtle);
   font-size: calc(22 * var(--rpx));
 }
 
+.verdict-axis-rel {
+  margin-top: calc(4 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(20 * var(--rpx));
+}
+
+/* 三段解读：一段一行，前面写段名 */
+.verdict-lines {
+  margin-top: calc(26 * var(--rpx));
+  padding-top: calc(14 * var(--rpx));
+  border-top: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
+.verdict-line {
+  display: flex;
+  gap: calc(16 * var(--rpx));
+  padding: calc(8 * var(--rpx)) 0;
+  color: var(--ink);
+  font-size: calc(27 * var(--rpx));
+  line-height: 1.6;
+}
+
+.verdict-line-key {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.verdict-note {
+  margin-top: calc(16 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(24 * var(--rpx));
+}
+
 .ling-zhi {
-  width: calc(68 * var(--rpx));
-  font-size: calc(28 * var(--rpx));
+  font-size: calc(36 * var(--rpx));
 }
 
 .ling-rel {
-  width: calc(72 * var(--rpx));
   color: var(--ink);
-  font-size: calc(26 * var(--rpx));
+  font-size: calc(30 * var(--rpx));
   font-weight: 500;
 }
 
@@ -1063,18 +1476,8 @@
 
 /* ── 六壬结果 ── */
 
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: calc(36 * var(--rpx));
-}
-
-.section-title {
-  color: var(--ink);
-  font-size: calc(40 * var(--rpx));
-  font-weight: 700;
-}
+/* 卡片小标题：与梅花的“结论 · VERDICT”同一写法，下面留出与内容的间距（2026-12-10 统一） */
+.card-head { margin-bottom: calc(28 * var(--rpx)); }
 
 .plate {
   display: grid;
@@ -1144,7 +1547,8 @@
 
 .trans-row {
   display: flex;
-  align-items: center;
+  /* 两边的小字对齐干支字本身的中线，不对齐“字 + 下面五行标记”整块的中线（那样小字会偏下约 calc(12 * var(--rpx))，2026-12-10） */
+  align-items: flex-start;
   gap: calc(28 * var(--rpx));
   padding: calc(20 * var(--rpx)) 0;
 }
@@ -1167,6 +1571,9 @@
 }
 
 .trans-row .glyph-ch { font-size: calc(54 * var(--rpx)); }
+
+/* 高度取干支字一行的高（calc(54 * var(--rpx)) × 1.2），字在其中竖直居中 */
+.trans-name, .trans-rel, .trans-meta { height: calc(65 * var(--rpx)); line-height: calc(65 * var(--rpx)); }
 
 .trans-meta {
   margin-left: auto;
@@ -1232,7 +1639,9 @@
 }
 
 .history-row {
-  padding: calc(36 * var(--rpx)) 0;
+  position: relative;
+  /* 竖条 calc(12 * var(--rpx)) + 与文字留 calc(18 * var(--rpx)) */
+  padding: calc(36 * var(--rpx)) 0 calc(36 * var(--rpx)) calc(30 * var(--rpx));
   border-bottom: calc(1 * var(--rpx)) solid var(--hairline);
   display: flex;
   flex-direction: column;
@@ -1255,12 +1664,55 @@
   font-weight: 500;
 }
 
-.history-main {
+/* 卦名行：左边卦名，右边备注，按基线对齐 */
+.history-line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: calc(32 * var(--rpx));
+  gap: calc(24 * var(--rpx));
+  min-width: 0;
 }
+
+/* 卦名 + 标签：标签竖直方向对着卦名的中线 */
+.history-name {
+  display: flex;
+  align-items: baseline;
+  gap: calc(16 * var(--rpx));
+  flex-shrink: 0;
+}
+.history-tags {
+  display: flex;
+  gap: calc(6 * var(--rpx));
+  align-self: center;
+}
+/* 胶囊用 flex 把字放在正中：只靠行高时，这款字体的字会偏下 */
+.history-tags .kind-tag {
+  display: flex;
+  align-items: center;
+  height: calc(28 * var(--rpx));
+  box-sizing: border-box;
+  font-size: calc(16 * var(--rpx));
+  line-height: 1;
+  /* 这款字体的汉字在字框里偏下：flex 居中的是字框，不是字。底部多垫 calc(3 * var(--rpx)) 把字往上抬 calc(1.5 * var(--rpx))，
+     按截图量字的上下留白相等（Xik 2026-12-10 指出过多次标签字不居中） */
+  padding: 0 calc(9 * var(--rpx)) calc(3 * var(--rpx));
+}
+
+/* 反馈竖条：贴在每条记录最左边，上下与内容齐；没评价用墨色，评过按符合 / 部分 / 不符变色 */
+.acc-bar {
+  position: absolute;
+  left: 0;
+  /* 比内容上下各短 calc(20 * var(--rpx))，粗 calc(12 * var(--rpx))（Xik 2026-12-10） */
+  top: calc(56 * var(--rpx));
+  bottom: calc(56 * var(--rpx));
+  width: calc(12 * var(--rpx));
+  border-radius: calc(6 * var(--rpx));
+  background: var(--ink);
+  transition: background-color 0.25s ease;
+}
+.acc-bar-0 { background: var(--wood); }
+.acc-bar-1 { background: var(--gold); }
+.acc-bar-2 { background: var(--fire); }
 
 .history-title {
   color: var(--ink);
@@ -1272,7 +1724,9 @@
 }
 
 .history-note {
-  max-width: calc(340 * var(--rpx));
+  min-width: 0;
+  /* 字数在 ui.wxs 的 clip 里截到 10 个字；这里的宽度只兜底，防极端字符撑开 */
+  max-width: calc(300 * var(--rpx));
   color: var(--subtle);
   font-size: calc(28 * var(--rpx));
   white-space: nowrap;
@@ -1619,6 +2073,8 @@
   line-height: 1.75;
 }
 
+.faq-lead { font-weight: 600; }
+
 .faq-notice {
   color: var(--ink);
   font-size: calc(28 * var(--rpx));
@@ -1726,6 +2182,22 @@
   border-radius: 50%;
   box-shadow: 0 0 0 calc(4 * var(--rpx)) var(--paper), 0 0 0 calc(4 * var(--rpx)) transparent;
   transition: box-shadow 0.25s ease;
+}
+
+/* 四时：五色晕染。里层比圆大一圈再模糊，圆的外边仍然清楚；里层慢慢小幅转动、平移，颜色像在原位游动 */
+.swatch-blend { position: relative; overflow: hidden; }
+.swatch-blend-in {
+  position: absolute;
+  left: calc(-9 * var(--rpx));
+  top: calc(-9 * var(--rpx));
+  right: calc(-9 * var(--rpx));
+  bottom: calc(-9 * var(--rpx));
+  filter: blur(3.5px);
+  animation: season-drift 2.6s ease-in-out infinite alternate;
+}
+@keyframes season-drift {
+  from { transform: translate(calc(-4 * var(--rpx)), calc(3 * var(--rpx))) rotate(-14deg); }
+  to { transform: translate(calc(4 * var(--rpx)), calc(-3 * var(--rpx))) rotate(14deg); }
 }
 
 .swatch-on .swatch-color {
@@ -2002,3 +2474,175 @@
 .icon-chev2-right { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%205.5%2018.5%2012%2012%2018.5M5.5%205.5%2012%2012l-6.5%206.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%205.5%2018.5%2012%2012%2018.5M5.5%205.5%2012%2012l-6.5%206.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); }
 .icon-check { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2012.5%2010%2017.5%2019%207%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2012.5%2010%2017.5%2019%207%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); }
 .icon-eye-off { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M2.5%2012S6%205.5%2012%205.5c1.7%200%203.2.5%204.5%201.2M21.5%2012S18%2018.5%2012%2018.5c-1.7%200-3.2-.5-4.5-1.2%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9.6%2014.4a3.2%203.2%200%200%201%204.8-4.8M4%2020%2020%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M2.5%2012S6%205.5%2012%205.5c1.7%200%203.2.5%204.5%201.2M21.5%2012S18%2018.5%2012%2018.5c-1.7%200-3.2-.5-4.5-1.2%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9.6%2014.4a3.2%203.2%200%200%201%204.8-4.8M4%2020%2020%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); }
+.icon-filter { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%206h16M7%2012h10M10%2018h4%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%206h16M7%2012h10M10%2018h4%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); }
+
+/* ── 标签（结果页与往昔） ── */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(16 * var(--rpx));
+  margin-top: calc(24 * var(--rpx));
+}
+
+/* 往昔页头右上：过滤器与更多两个圆钮 */
+.header-actions {
+  display: flex;
+  gap: calc(16 * var(--rpx));
+}
+
+.filter-btn { position: relative; }
+
+.filter-btn-on .icon { background: var(--accent); }
+
+/* 筛选生效的小圆点：贴在圆钮右上，外圈一道纸色描边，和圆钮分开；出现、消失都可中途打断 */
+.filter-dot {
+  position: absolute;
+  top: calc(2 * var(--rpx));
+  right: calc(2 * var(--rpx));
+  width: calc(16 * var(--rpx));
+  height: calc(16 * var(--rpx));
+  box-sizing: content-box;
+  border: calc(3 * var(--rpx)) solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s ease, transform 0.2s var(--ease);
+}
+.filter-btn-on .filter-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* 过滤胶囊：类型与标签之间一道细竖线 */
+/* 收起时高度为 0，用负边距抵掉页头 stack 的间距，列表不会多空一截；展开后与原来位置相同。
+   整块只动高度，淡入淡出交给每个胶囊 */
+.filter-block {
+  height: 0;
+  overflow: hidden;
+  margin-top: calc(-36 * var(--rpx));
+  transition: height 0.38s var(--ease);
+}
+.filter-block .tag-chip { opacity: 0; transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+.filter-block-open .tag-chip { opacity: 1; transition: opacity 0.3s ease 0.05s, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+.filter-chips { padding-top: calc(44 * var(--rpx)); padding-bottom: calc(4 * var(--rpx)); } /* 下面留一点，胶囊下边不贴着裁切线 */
+.filter-row { display: flex; align-items: flex-start; }
+.filter-row + .filter-row { margin-top: calc(16 * var(--rpx)); }
+/* 行首小字：与胶囊（calc(28 * var(--rpx)) 字、上下各 calc(10 * var(--rpx))）同高并竖直居中，胶囊换行时它仍在第一行 */
+.filter-key {
+  flex-shrink: 0;
+  width: calc(64 * var(--rpx));
+  height: calc(61 * var(--rpx));
+  line-height: calc(61 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(20 * var(--rpx));
+  letter-spacing: calc(2 * var(--rpx));
+}
+.filter-list { flex: 1; min-width: 0; margin-top: 0; }
+.filter-clear { margin-left: auto; }
+
+/* “清除”一直占着位置，没选东西时淡掉、不可点：选、取消时胶囊不会换行跳动 */
+.filter-block-open .filter-clear-off { opacity: 0; pointer-events: none; }
+
+.tag-chip {
+  flex-shrink: 0;
+  padding: calc(10 * var(--rpx)) calc(26 * var(--rpx));
+  border-radius: calc(999 * var(--rpx));
+  /* 没选时用系统灰填充底（深色模式自动加深），一眼看得出是可点的胶囊；原来只有一道发丝线，太淡（Xik 2026-12-10） */
+  border: calc(1 * var(--rpx)) solid transparent;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: calc(28 * var(--rpx));
+  line-height: 1.4;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+/* 反馈：标题行右边的小分段开关（尺寸沿用应期的单位开关，项是两个字所以加宽）。
+   滑块没选时透明，选中后滑到该项并变色——符合绿、部分黄、不符红（五行的木、金、火色，深浅色各一套） */
+.acc-seg { width: calc(300 * var(--rpx)); }
+/* 滑块本身只管位置，颜色画在 ::after 上管出现、消失：
+   没选 → 选中：原地从 0.6 倍放大、淡入（acc-jump 关掉位置过渡，不从左边飞过来）；
+   选中之间：滑过去，颜色跟着渐变；取消：原地缩小淡出。全部是过渡，连点时从当前状态接着走（Xik 2026-12-10） */
+.acc-thumb { background: transparent; }
+.acc-thumb.acc-jump { transition: none; }
+.acc-thumb::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: calc(999 * var(--rpx));
+  background: var(--wood);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.22s ease, transform 0.32s var(--ease), background-color 0.3s ease;
+}
+.acc-thumb-on::after { opacity: 1; transform: scale(1); }
+/* 原地出现时直接用新颜色，不从上次的颜色渐变过来 */
+.acc-jump::after { transition: opacity 0.22s ease, transform 0.32s var(--ease); }
+/* 字色跟着滑块慢慢变，不在滑块到之前就先变白 */
+.acc-seg .seg-item { transition: opacity 0.25s ease, color 0.3s ease; }
+.acc-thumb-0::after { background: var(--wood); }
+.acc-thumb-1::after { background: var(--gold); }
+.acc-thumb-2::after { background: var(--fire); }
+.acc-item-on { color: var(--on-accent); }
+
+/* 选中：主题色底、反白字 */
+.tag-chip-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+
+.tag-chip-add {
+  color: var(--subtle);
+  background: transparent;
+  border-color: var(--hairline);
+  border-style: dashed;
+}
+
+/* 用户标签胶囊：往昔卡片里排在卦名下面；结果页顶部不放，海报排在时间下面 */
+.kind-head { align-items: center; gap: calc(16 * var(--rpx)); }
+
+.kind-head .eyebrow { flex-shrink: 0; }
+
+.kind-tag {
+  font-size: calc(20 * var(--rpx));
+  /* 上下留 calc(2 * var(--rpx))，与其他小标签一样；上下贴零时微信会把下边框切掉一截 */
+  padding: calc(2 * var(--rpx)) calc(12 * var(--rpx));
+  /* 用户标签（感情、学业…）是记录的内容，不是状态：墨色实底、纸色字，不用主题色（Xik 2026-12-10）；
+     主题色只表示“选中、当前、可点”，见文件开头 */
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* ── 小六壬结果 ── */
+.xlr-hero {
+  display: flex;
+  align-items: baseline;
+  gap: calc(24 * var(--rpx));
+  margin-top: calc(32 * var(--rpx));
+}
+
+.xlr-name {
+  color: var(--ink);
+  font-size: calc(88 * var(--rpx));
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.xlr-meta {
+  margin-top: calc(16 * var(--rpx));
+  color: var(--subtle);
+  font-size: calc(24 * var(--rpx));
+}
+
+.xlr-advice {
+  display: flex;
+  flex-direction: column;
+  gap: calc(16 * var(--rpx));
+  margin-top: calc(32 * var(--rpx));
+}
