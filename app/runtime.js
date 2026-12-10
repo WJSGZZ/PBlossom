@@ -533,6 +533,36 @@
     page.showCustomToast = (text, duration) => toast(text, duration)
     page.showCopiedToast = (text) => toast(text || '已复制')
 
+    // 应期图：小程序靠 touchstart/touchmove 看每一格；网页统一用 pointer 事件——
+    // 鼠标移过就显示、移出就收起；手指（或笔）按住滑动，松开后停在那一格，原地再点一下同一格收起（与小程序一致）
+    page.onYqTouchEnd = () => {}
+    let yqPointer = null
+    const yqFrac = (plot, e) => { const r = plot.getBoundingClientRect(); return (e.clientX - r.left) / r.width }
+    document.addEventListener('pointermove', (e) => {
+      const plot = e.target.closest && e.target.closest('.yq-plot')
+      if (e.pointerType === 'mouse') {
+        if (plot) page._yqPickAt(yqFrac(plot, e))
+        else if (page.data.yqPick && !yqPointer) page._yqClear()
+        return
+      }
+      if (yqPointer && e.pointerId === yqPointer.id) { yqPointer.moved = true; page._yqPickAt(yqFrac(yqPointer.plot, e)) }
+    })
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return
+      const plot = e.target.closest && e.target.closest('.yq-plot')
+      if (!plot) return
+      yqPointer = { id: e.pointerId, plot, was: page.data.yqPick ? page.data.yqPick.i : -1, moved: false }
+      page._yqPickAt(yqFrac(plot, e))
+    })
+    const yqUp = (e) => {
+      if (!yqPointer || e.pointerId !== yqPointer.id) return
+      const p = yqPointer
+      yqPointer = null
+      if (!p.moved && page.data.yqPick && p.was === page.data.yqPick.i) page._yqClear()
+    }
+    document.addEventListener('pointerup', yqUp)
+    document.addEventListener('pointercancel', (e) => { if (yqPointer && e.pointerId === yqPointer.id) yqPointer = null })
+
     // 外观里的“深色模式”：网页先把自己样式里的深色条件改好（小程序判断深浅时要问它），
     // 小程序再存好选择、换上 .app.dark
     const selectAppearance = page.selectAppearance

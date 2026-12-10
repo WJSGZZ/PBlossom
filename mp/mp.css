@@ -1197,6 +1197,44 @@
 
 .yq-mark-past { opacity: 0.3; }
 
+/* 查看某一格（Xik 2026-12-10）：名次让位给这一格的数字；竖线与空心点用墨色，压在画布上面 */
+.yq-mark { transition: opacity 0.18s ease; }
+.yq-plot-scrub .yq-mark { opacity: 0; }
+.yq-guide {
+  position: absolute;
+  top: calc(40 * var(--rpx));
+  bottom: 0;
+  width: calc(2 * var(--rpx));
+  margin-left: calc(-1 * var(--rpx));
+  background: var(--ink);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.yq-pick-dot {
+  position: absolute;
+  width: calc(18 * var(--rpx));
+  height: calc(18 * var(--rpx));
+  margin: calc(-9 * var(--rpx)) 0 0 calc(-9 * var(--rpx));
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: calc(4 * var(--rpx)) solid var(--ink);
+  background: var(--paper);
+  pointer-events: none;
+}
+.yq-pick-tip {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  font-size: calc(24 * var(--rpx));
+  line-height: calc(34 * var(--rpx));
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: none;
+}
+.yq-pick-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yq-pick-gz { margin-left: calc(16 * var(--rpx)); color: var(--subtle); }
+.yq-pick-past { opacity: 0.55; }
+
 /* 柱子与曲线的画布：名次数字下面的区域（宽 calc(550 * var(--rpx))、高 calc(120 * var(--rpx))），四周各多出 calc(12 * var(--rpx))，
    圆点落在图边上时不会被画布边切掉一半 */
 .yq-canvas {

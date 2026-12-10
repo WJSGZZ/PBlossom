@@ -12,6 +12,8 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
    在卡片上横向裁掉伸出的滑轨（圆点走到头也还在卡片内边距里），主滚动区再禁止横向滚动兜底 */
 .card:has(.track) { overflow-x: clip; }
 .content-scroll, .history-scroll { overflow-x: hidden; }
+/* 应期图上手指左右滑是在看每一格，上下滑照常滚动页面 */
+.yq-plot { touch-action: pan-y; }
 
 /* 同名的两份字体：后声明的小子集（界面用到的字）优先；遇到子集里没有的字（如备注），
    浏览器才去下载前面这份完整字体补上 */

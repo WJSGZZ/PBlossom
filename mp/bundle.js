@@ -592,6 +592,7 @@ Page({
     calcTransitioning: false,
     calcTransitionPhase: '',
     canSubmit: false,
+    yqPick: null,
     resultMode: false,
     currentResult: null,
     historyItems: [],
@@ -2058,7 +2059,55 @@ Page({
     this.saveHistoryItems(historyItems, { currentResult })
   },
 
+  // 查看应期图上的某一格：f 是横向位置（0–1）。只在换了一格时更新，并轻震一下
+  _yqPickAt(f) {
+    const r = this.data.currentResult
+    const st = r && r.conclusion && r.conclusion.yingqi && r.conclusion.yingqi.strip
+    if (!st || !st.points || !st.points.length) return
+    const n = st.points.length
+    const i = Math.max(0, Math.min(n - 1, Math.floor(f * n)))
+    if (this.data.yqPick && this.data.yqPick.i === i) return
+    const p = st.points[i]
+    // 曲线画在图里 40–160rpx 这一段（见 _drawYq：画布上移 12rpx、再留 12rpx 边）
+    this.setData({ yqPick: Object.assign({}, p, { i, at: Math.round((i + 0.5) / n * 10000) / 100, top: Math.round((40 + 1.2 * p.y) * 10) / 10 }) })
+    if (this._yqHasPicked) wx.vibrateShort({ type: 'light' })
+    this._yqHasPicked = true
+  },
+
+  _yqClear() {
+    this._yqHasPicked = false
+    if (this.data.yqPick) this.setData({ yqPick: null })
+  },
+
+  // 手机：按住图滑动看每一格；松开后停在那一格，原地再点一下（没滑动、还是那一格）就收起
+  onYqTouchStart(e) {
+    const t = e.touches && e.touches[0]
+    if (!t) return
+    this._yqTouch = { was: this.data.yqPick ? this.data.yqPick.i : -1, moved: false }
+    wx.createSelectorQuery().in(this).select('#yq-plot').boundingClientRect((rect) => {
+      if (!rect || !rect.width || !this._yqTouch) return
+      this._yqRect = rect
+      this._yqPickAt((t.clientX - rect.left) / rect.width)
+    }).exec()
+  },
+
+  onYqTouchMove(e) {
+    const t = e.touches && e.touches[0]
+    const rect = this._yqRect
+    if (!t || !rect || !this._yqTouch) return
+    this._yqTouch.moved = true
+    this._yqPickAt((t.clientX - rect.left) / rect.width)
+  },
+
+  onYqTouchEnd() {
+    const touch = this._yqTouch
+    this._yqTouch = null
+    if (touch && !touch.moved && this.data.yqPick && touch.was === this.data.yqPick.i) this._yqClear()
+  },
+
   _scheduleYqDraw() {
+    // 图重画（换了日月年、换了一卦）时，原先指着的那一格作废
+    this._yqClear()
     clearTimeout(this._yqDrawTimer)
     this._yqDrawTimer = setTimeout(() => this._drawYq(), 16)
   },
@@ -7632,6 +7681,22 @@ function makeYingqi(result, base) {
       return { rank: i + 1, at: Math.round((mid + 0.5) / n * 1000) / 10, past: ds.every(isPast) }
     }),
     todayAt,
+    // 图上每一格的数据：电脑上鼠标移过、手机上手指按住滑过时显示（Xik 2026-12-10）。
+    // 可能性是这一格在整个窗口里占的份额（柱子高）；顺逆按曲线的同一刻度分三档（曲线高）
+    points: yq.list.map((x, k) => {
+      const t = x.T / shunMax
+      return {
+        say: (isNow(x) ? '今天，' : '') + sayDate(x.date),
+        gz: x.gz + YQ_GZ_SUFFIX[unit],
+        rel: x.rel,
+        // 单格的份额；下面三列写的是整段（可能含相邻两三格）的合计，所以写明“这天”，免得对不上
+        pct: ({ day: '这天', month: '这个月', year: '这一年' })[unit] + '可能 ' + (x.q < 0.0005 ? '不到0.1%' : pct(x.q)),
+        lean: t > 0.2 ? '较顺' : t < -0.2 ? '较阻' : '平',
+        rank: rankOf[x.d] || 0,
+        past: isPast(x),
+        y: ys[k],
+      }
+    }),
     // 按月：节月从节气那天起，交界处不好猜，每个交界都写上那天的日期（如“2.4”），不写首尾。按日、按年只写首尾（年的交界人人知道是立春）。
     // 日、月、年都不在图下写“今日 / 本月 / 今年”：虚线和圆点已标出现在（Xik 2026-12-09：同一设计要统一）
     ticks: unit === 'month' ? yq.list.slice(1).map((x, k) => ({ at: Math.round((k + 1) / n * 1000) / 10, text: x.range.split('–')[0] })) : [],
