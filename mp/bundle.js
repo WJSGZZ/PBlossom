@@ -2250,6 +2250,8 @@ Page({
       })
       const result = divUtils.recalculateFromStored(normalizedItem)
       if (result && result.id == null) result.id = fallbackId
+      // 标签也走 cleanTags：旧名（财运）读进来就换成新名（钱财），往昔列表第一次打开就显示新名
+      if (result) result.tags = tagUtils.cleanTags(result.tags || item.tags)
       return this.serializeHistoryItem(result) ? result : null
     } catch (err) {
       console.error('梅花历史迁移失败:', err)
