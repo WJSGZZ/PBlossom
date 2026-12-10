@@ -212,6 +212,8 @@ function render(node, scope) {
     // 键盘右下角的键：小程序的 confirm-type（next / done）对应网页的 enterkeyhint，手机键盘显示“下一项”“完成”
     if (k === 'confirm-type') { out.push(hasExpr(v) ? `:enterkeyhint="${esc(valueExpr(v))}"` : `enterkeyhint="${esc(v)}"`); continue }
     if (DROP.has(k) && !(tag === 'mp-picker' && KEEP_ON_PICKER.has(k))) continue
+    // 交给 WXS 的事件（值是 {{模块.函数}}）只在小程序里用，网页另有处理（如应期图在 app/runtime.js）
+    if (/^(bind|catch)/.test(k) && /^\s*\{\{/.test(v)) continue
     if (EVENTS[k]) {
       if (k === 'bindlongpress') out.push('v-longpress')
       out.push(`@${EVENTS[k]}="${esc(`$mp.ev('${v}', $event, ${ds}, ${idExpr})`)}"`)

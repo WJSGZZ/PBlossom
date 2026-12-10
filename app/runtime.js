@@ -533,9 +533,9 @@
     page.showCustomToast = (text, duration) => toast(text, duration)
     page.showCopiedToast = (text) => toast(text || '已复制')
 
-    // 应期图：小程序靠 touchstart/touchmove 看每一格；网页统一用 pointer 事件——
-    // 鼠标移过就显示、移出就收起；手指（或笔）按住滑动，松开后停在那一格，原地再点一下同一格收起（与小程序一致）
-    page.onYqTouchEnd = () => {}
+    // 应期图：鼠标移过就显示、移出就收起。手指（或笔）与小程序一致：先看方向——横着滑逐格看数据
+    // （.yq-plot 设了 touch-action: pan-y，横滑时浏览器不会上下滚页面）；竖着滑交给浏览器滚动、不选中；
+    // 几乎没动就松开算点一下，点已选中的那格收起；按到图外任何地方也收起
     let yqPointer = null
     const yqFrac = (plot, e) => { const r = plot.getBoundingClientRect(); return (e.clientX - r.left) / r.width }
     document.addEventListener('pointermove', (e) => {
@@ -545,23 +545,30 @@
         else if (page.data.yqPick && !yqPointer) page._yqClear()
         return
       }
-      if (yqPointer && e.pointerId === yqPointer.id) { yqPointer.moved = true; page._yqPickAt(yqFrac(yqPointer.plot, e)) }
+      const p = yqPointer
+      if (!p || e.pointerId !== p.id) return
+      if (!p.dir) {
+        const dx = Math.abs(e.clientX - p.x), dy = Math.abs(e.clientY - p.y)
+        if (dx < 6 && dy < 6) return
+        p.dir = dx > dy ? 'h' : 'v'
+      }
+      if (p.dir === 'h') page._yqPickAt(yqFrac(p.plot, e))
     })
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return
       const plot = e.target.closest && e.target.closest('.yq-plot')
-      // 手指按到图外任何地方：收起选中的那一格
       if (!plot) { if (page.data.yqPick) page._yqClear(); return }
-      yqPointer = { id: e.pointerId, plot, was: page.data.yqPick ? page.data.yqPick.i : -1, moved: false }
-      page._yqPickAt(yqFrac(plot, e))
+      yqPointer = { id: e.pointerId, plot, x: e.clientX, y: e.clientY, dir: '' }
     })
-    const yqUp = (e) => {
-      if (!yqPointer || e.pointerId !== yqPointer.id) return
+    document.addEventListener('pointerup', (e) => {
       const p = yqPointer
+      if (!p || e.pointerId !== p.id) return
       yqPointer = null
-      if (!p.moved && page.data.yqPick && p.was === page.data.yqPick.i) page._yqClear()
-    }
-    document.addEventListener('pointerup', yqUp)
+      if (p.dir) return
+      const f = yqFrac(p.plot, e)
+      if (page.data.yqPick && page.data.yqPick.i === page._yqIndexAt(f)) page._yqClear()
+      else page._yqPickAt(f)
+    })
     document.addEventListener('pointercancel', (e) => { if (yqPointer && e.pointerId === yqPointer.id) yqPointer = null })
 
     // 外观里的“深色模式”：网页先把自己样式里的深色条件改好（小程序判断深浅时要问它），

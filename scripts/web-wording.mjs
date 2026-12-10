@@ -38,6 +38,7 @@ const WXML_RULES = [
   ['row-title">时辰<', 'row-title">占时<'],
   ['info-key">时辰<', 'info-key">占时<'],
   ['>*任取三个正整数，或按当前时间<', '>*心中默念所问，任取三个正整数，或按当前时间<'],
+  ['>*任取三个正整数<', '>*闭目静思所念，任取三个正整数<'],
   ['时序 · TIMING', '应期 · TIMING'],
   ['备注 · NOTE', '问事 · QUESTION'],
   ['!currentResult.note}}" class="ghost ghost-note">添加备注', '!currentResult.note}}" class="ghost ghost-note">记下所问之事'],
@@ -58,6 +59,29 @@ export function webJs(rel, src) {
 }
 
 export function webWxml(src) {
+  // 梅花高级设置：小程序展开后是一行（标题 + 日期、时间两颗按钮）；网页保留原来的三行（计算时间 / 日期 / 时间），
+  // 电脑上右栏与数字格齐平的排法是照三行调的（Xik 2026-12-10：网页保留之前那样）
+  const before = src
+  src = src.replace(/<view class="row row-tall">\s*<view class="row-text">\s*<text class="row-title">计算时间<\/text>\s*<text class="row-link" bindtap="resetCalcTimeToNow">现在<\/text>\s*<\/view>\s*<view class="chips">[\s\S]*?<\/picker>\s*<picker[\s\S]*?<\/picker>\s*<\/view>\s*<\/view>/,
+    `<view class="row">
+                  <text class="row-title">计算时间</text>
+                  <text class="row-link" bindtap="resetCalcTimeToNow">现在</text>
+                </view>
+                <view class="hairline"></view>
+                <picker mode="date" start="1900-01-01" end="2100-12-31" value="{{calcDateStr}}" bindchange="onCalcDateChange">
+                  <view class="row">
+                    <text class="row-title">日期</text>
+                    <text class="row-value {{calcCustomTime ? 'row-value-set' : ''}}">{{u.longDate(calcDateStr)}}</text>
+                  </view>
+                </picker>
+                <view class="hairline"></view>
+                <picker mode="time" value="{{u.hm(calcTimeStr)}}" bindchange="onCalcTimeChange">
+                  <view class="row">
+                    <text class="row-title">时间</text>
+                    <text class="row-value {{calcCustomTime ? 'row-value-set' : ''}}">{{u.hm(calcTimeStr)}}</text>
+                  </view>
+                </picker>`)
+  if (src !== before) used.add('meihuaTime')
   WXML_RULES.forEach(([from, to], i) => { src = swap(src, from, to, 'wxml' + i) })
   // 三处“计算时间”：梅花在前叫起卦时间，六壬、小六壬叫起课时间
   let n = 0
@@ -66,7 +90,7 @@ export function webWxml(src) {
 }
 
 export function checkAllUsed() {
-  const all = [...JS_RULES.map((_, i) => 'js' + i), ...WXML_RULES.map((_, i) => 'wxml' + i), 'time']
+  const all = [...JS_RULES.map((_, i) => 'js' + i), ...WXML_RULES.map((_, i) => 'wxml' + i), 'time', 'meihuaTime']
   const miss = all.filter((k) => !used.has(k))
   if (miss.length) throw new Error('网页用词规则没有命中（小程序文字改了？）：' + miss.map((k) => k.startsWith('js') ? JS_RULES[+k.slice(2)][1] : k.startsWith('wxml') ? WXML_RULES[+k.slice(4)][0] : k).join('、'))
 }
