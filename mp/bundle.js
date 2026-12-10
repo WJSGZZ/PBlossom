@@ -2083,6 +2083,7 @@ Page({
   onYqTouchStart(e) {
     const t = e.touches && e.touches[0]
     if (!t) return
+    this._yqTouchTs = e.timeStamp
     this._yqTouch = { was: this.data.yqPick ? this.data.yqPick.i : -1, moved: false }
     wx.createSelectorQuery().in(this).select('#yq-plot').boundingClientRect((rect) => {
       if (!rect || !rect.width || !this._yqTouch) return
@@ -2097,6 +2098,11 @@ Page({
     if (!t || !rect || !this._yqTouch) return
     this._yqTouch.moved = true
     this._yqPickAt((t.clientX - rect.left) / rect.width)
+  },
+
+  // 页面上任何一处按下：不是按在应期图上（同一次触摸冒泡上来的时间戳相同）就收起选中的那一格
+  onPageTouchStart(e) {
+    if (this.data.yqPick && e.timeStamp !== this._yqTouchTs) this._yqClear()
   },
 
   onYqTouchEnd() {
@@ -4600,7 +4606,7 @@ const FAQ_DATA = [
     ]
   },
   {
-    "question": "【新手】如何看自己的八字/择日？",
+    "question": "【新手】如何用「时令」看八字/择日？",
     "answer": [
       "---注意：切勿过分相信AI解读！---",
       "先在「时令」页选到自己的出生日期，并确定出生时辰。",
@@ -4623,7 +4629,7 @@ const FAQ_DATA = [
     "answer": [
       "---注意：切勿过分相信AI解读！---",
       "此为测试版本，排盘经过测试大部分准确，但仍不敢保证。",
-      "在「新启」页切换到“六壬”，打开“真太阳时”完成校准，然后点击“排盘”。",
+      "在「新启」页切换到「六壬」，打开「真太阳时」完成校准，然后点击「排盘」。",
       "点击结果页右上角的「…」，选择「复制文字」，把结果文本和下面的提示词一起发给 AI。",
       "--------",
       "请按大六壬分析我贴出的 PBlossom 排盘。先明确所问的一件事、当前进展和我的处境；不足时先问最多 3 个关键问题。",
@@ -4648,7 +4654,7 @@ const FAQ_DATA = [
     ]
   },
   {
-    "question": "“往昔”的记录保存在哪里？",
+    "question": "「往昔」的记录保存在哪里？",
     "answer": "所有记录都保存在您当前平台的本地缓存中。这意味着如果您清除缓存或更换设备，记录将会丢失。请及时导出重要的结果！"
   }
 ]

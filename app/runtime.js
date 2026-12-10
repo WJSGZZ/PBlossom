@@ -550,7 +550,8 @@
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return
       const plot = e.target.closest && e.target.closest('.yq-plot')
-      if (!plot) return
+      // 手指按到图外任何地方：收起选中的那一格
+      if (!plot) { if (page.data.yqPick) page._yqClear(); return }
       yqPointer = { id: e.pointerId, plot, was: page.data.yqPick ? page.data.yqPick.i : -1, moved: false }
       page._yqPickAt(yqFrac(plot, e))
     })
