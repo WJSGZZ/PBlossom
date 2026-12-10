@@ -290,7 +290,7 @@ function loadXlrUtils() {
   if (!xlrUtilsCache) xlrUtilsCache = require('../../utils/xiaoliuren.js')
   return xlrUtilsCache
 }
-// 新启三种占法的左右次序：切换时表单朝前进方向滑走、新表单从另一边进来
+// 新启三种方法的左右次序：切换时表单朝前进方向滑走、新表单从另一边进来
 const MODE_ORDER = ['meihua', 'xiaoliuren', 'liuren']
 
 function makeCalendarGanzhiParts(value) {
@@ -670,7 +670,7 @@ Page({
     xlrCustomTime: false,          // 手动编辑后固定；“现在”恢复跟随时钟
     xlrDateStr: '',
     xlrTimeStr: '',
-    xlrDigits: ['', '', ''],       // 报的三个数；全空则按起课时间
+    xlrDigits: ['', '', ''],       // 报的三个数；全空则按计算时间
     xlrActiveIndex: -1,
     xlrFocus0: false,
     xlrFocus1: false,
@@ -1516,7 +1516,7 @@ Page({
   setHistoryTag(e) {
     this.setData({ historyTagSel: tagUtils.selectTag(this.data.historyTagSel, e.currentTarget.dataset.tag) })
   },
-  // 占法单选：一条记录只有一种占法，和标签一起取交集时不能多选；点已选的取消，点别的换成它
+  // 方法单选：一条记录只有一种方法，和标签一起取交集时不能多选；点已选的取消，点别的换成它
   setHistoryType(e) {
     const t = e.currentTarget.dataset.type
     this.setData({ historyTypeSel: this.data.historyTypeSel[0] === t ? [] : [t] })
@@ -1561,7 +1561,7 @@ Page({
     this._patchResult({ accuracy: next })
   },
 
-  // 改当前结果的几个字段，并写回往昔里对应的那条（三种占法存法不同）
+  // 改当前结果的几个字段，并写回往昔里对应的那条（三种方法存法不同）
   _patchResult(patch) {
     if (this.data.xlrMode && this.data.xlrResult) {
       const xlrResult = Object.assign({}, this.data.xlrResult, patch)
@@ -1665,7 +1665,7 @@ Page({
     this._switchDivinationMode(mode)
   },
 
-  // 占法切换：按 MODE_ORDER 从左到右（梅花、小六壬、六壬），表单离开时滑向自己那一边，进来也从自己那一边进来。
+  // 方法切换：按 MODE_ORDER 从左到右（梅花、小六壬、六壬），表单离开时滑向自己那一边，进来也从自己那一边进来。
   // 全部用过渡（transition）而不是一次性动画：中途再点，元素从当时的位置接着往新方向走，连点也不会跳。
   // 阶段：'' 正常显示；'hide' 收在自己那一边（离开中，或刚换上、还没出来）
   _switchDivinationMode(mode) {
@@ -1678,7 +1678,7 @@ Page({
       this.setData({ calcMethod: mode, homeModePhase: '' })
       return
     }
-    // 往右边的占法切：旧表单往左退、新表单从右边进来；往左切反过来
+    // 往右边的方法切：旧表单往左退、新表单从右边进来；往左切反过来
     const forward = MODE_ORDER.indexOf(mode) > MODE_ORDER.indexOf(this.data.homeDisplayMethod)
     this.setData({ calcMethod: mode, homeModePhase: 'hide', homeHideSide: forward ? 'left' : 'right' })
     this._homeModeTimerA = setTimeout(() => {
@@ -1833,7 +1833,7 @@ Page({
 
   enterXlrResult(xlrResult, sourceTab = 'calc', extra = {}) {
     this._pauseAmbient(700)
-    // 结果类型只决定当前如何展示，不改新启表单保留的占法选择
+    // 结果类型只决定当前如何展示，不改新启表单保留的方法选择
     this.setData(Object.assign({
       activeTab: sourceTab,
       xlrResult,
@@ -1848,7 +1848,7 @@ Page({
   submitXlr() {
     const { xlrDateStr, xlrTimeStr, xlrDigits } = this.data
     if (!xlrDateStr || !xlrTimeStr) { this.showCustomToast('请选择日期和时间'); return }
-    // 三格都空：按起课时间；只填了一部分，或有 0：提示
+    // 三格都空：按计算时间；只填了一部分，或有 0：提示
     const filled = xlrDigits.filter(Boolean)
     const nums = filled.length ? loadXlrUtils().cleanNums(xlrDigits) : null
     if (filled.length && !nums) { this.showCustomToast('请报满三个数（从 1 起），或全部留空按时间起课'); return }
@@ -2500,7 +2500,7 @@ Page({
         const castMatches = flat.match(/PB[0-9A-Za-z \t\-\u2010-\u2015]{10,}/gi)
         if (castMatches) { self.importCastCodes(castMatches.map(m => m.trim())); return }
         const liurenMarker = text.indexOf('【六壬排盘】') >= 0
-          || text.indexOf('【起课信息】') >= 0
+          || text.indexOf('【排盘信息】') >= 0 || text.indexOf('【起课信息】') >= 0
           || text.indexOf('【三传】') >= 0
           || (/阳历时[：:]/.test(text) && /月将[：:]/.test(text) && /干支[：:]/.test(text))
         if (liurenMarker) {
@@ -2541,7 +2541,7 @@ Page({
           return
         }
         const numsMatch = text.match(/数字[：:]\s*(\d+)\s+(\d+)\s+(\d+)/)
-        const timeMatch = text.match(/起卦时间[：:]\s*(.+)/)
+        const timeMatch = text.match(/(?:计算|排盘|起卦)时间[：:]\s*(.+)/)
         const ganzhiMatch = text.match(/四柱八字[：:]\s*(.+)/)
         const noteMatch = text.match(/【备注】[：:]\s*(.+)/)
         if (!numsMatch || !timeMatch || !ganzhiMatch) { self.showCustomToast('格式无法识别'); return }
@@ -3980,7 +3980,7 @@ module.exports = { BUILTIN_TAGS, RENAMED_TAGS, CUSTOM_TAGS_KEY, MAX_TAG_LENGTH, 
 defs["utils/cast-code.js"] = function (module, exports, require) {
 // PBC（PBCode，卦码）：一卦的永久、唯一标识。规范见仓库 docs/cast-code-spec.md。
 // 只记“这一卦是什么”（起卦参数），不记“怎么解”；问事、标签、反馈（原名应验）是可选附注。
-// 本文件里的字段号、占法号、标签位一经发布永不改含义，只能往后加。
+// 本文件里的字段号、方法号、标签位一经发布永不改含义，只能往后加。
 
 const VERSION = 1
 const HRP = 'pb'
@@ -3990,7 +3990,7 @@ const BECH32M_CONST = 0x2bc830a3
 const CHECK_LEN = 6
 const MAX_UVARINT_BYTES = 9
 
-// 占法登记表（§3.3）
+// 方法登记表（§3.3）
 const METHODS = {
   1: { name: 'meihua', required: [1, 3], allowed: [1, 2, 3] },
   2: { name: 'xiaoliuren', required: [1], allowed: [1, 2, 3] },
@@ -4509,7 +4509,7 @@ function fromRecord(record) {
   return Object.assign({ method: 'meihua', time: parseDateTime(`${m[1]}-${m[2]}-${m[3]}`, m[4]), numbers: record.inputNums, question: record.note || '' }, annotations)
 }
 
-// cast → 各占法的排盘输入。梅花给出钟面时刻的毫秒数，直接交给 performDivination(nums, wallMs)
+// cast → 各方法的排盘输入。梅花给出钟面时刻的毫秒数，直接交给 performDivination(nums, wallMs)
 function toInput(cast) {
   const t = cast.time
   const base = { question: cast.question || '', tags: cast.tags || [], accuracy: cast.accuracy || null, offset: cast.offset == null ? DEFAULT_OFFSET : cast.offset }
@@ -5793,7 +5793,7 @@ function drawMeihua(p, m) {
   return signature(p, W, by - CARD_GAP + 30)
 }
 
-// ── 六壬（宽 600，双栏：左天地盘 + 起课信息，右四课 + 三传，两栏底边对齐） ──
+// ── 六壬（宽 600，双栏：左天地盘 + 排盘信息，右四课 + 三传，两栏底边对齐） ──
 
 function plate(p, m, x, top, w) {
   const cell = w / 4
@@ -7690,7 +7690,7 @@ function makeYingqi(result, base) {
         gz: x.gz + YQ_GZ_SUFFIX[unit],
         rel: x.rel,
         // 单格的份额；下面三列写的是整段（可能含相邻两三格）的合计，所以写明“这天”，免得对不上
-        pct: ({ day: '这天', month: '这个月', year: '这一年' })[unit] + '可能 ' + (x.q < 0.0005 ? '不到0.1%' : pct(x.q)),
+        pct: '可能性 ' + (x.q < 0.0005 ? '不到0.1%' : pct(x.q)),
         lean: t > 0.2 ? '较顺' : t < -0.2 ? '较阻' : '平',
         rank: rankOf[x.d] || 0,
         past: isPast(x),

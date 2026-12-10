@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { webJs, webWxml, checkAllUsed, FAQ_WEB } from './web-wording.mjs'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MP = path.resolve(process.argv[2] || path.join(WEB, '..', 'miniprogram'))
@@ -23,7 +24,8 @@ const modules = new Map()
 function collect(rel) {
   if (modules.has(rel)) return
   // 统一成 LF 换行（个别小程序文件是 CRLF）
-  const src = fs.readFileSync(path.join(MP, rel), 'utf8').replace(/\r\n/g, '\n')
+  const raw = rel === 'data/faq.js' ? FAQ_WEB : fs.readFileSync(path.join(MP, rel), 'utf8')
+  const src = webJs(rel, raw.replace(/\r\n/g, '\n'))
   modules.set(rel, src)
   for (const m of src.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) collect(resolve(rel, m[1]))
 }
@@ -89,7 +91,9 @@ fs.writeFileSync(path.join(OUT, 'mp.css'), `/* 由 scripts/sync-miniprogram.mjs 
 
 // ── WXML → Vue 模板 ─────────────────────────────────────────────────────────
 
-const wxml = fs.readFileSync(path.join(MP, 'pages/index/index.wxml'), 'utf8')
+// 网页换回专业说法（见 scripts/web-wording.mjs）
+const wxml = webWxml(fs.readFileSync(path.join(MP, 'pages/index/index.wxml'), 'utf8'))
+checkAllUsed()
 
 // 极简的 XML 解析：标签、属性、文字、注释
 function parse(src) {
