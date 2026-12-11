@@ -222,7 +222,10 @@ function render(node, scope) {
     if (k === 'focus') { out.push(`v-mp-focus="${esc(valueExpr(v))}"`); continue }
     if (k === 'aria-role') { out.push(`role="${v}"`); continue }
     if (k === 'maxlength') { out.push(`maxlength="${v}"`); continue }
-    if (k === 'type' && v === 'number') { out.push('type="text"', 'inputmode="numeric"', 'pattern="[0-9]*"'); continue }
+    // 三个数字格：iPhone 的纯数字键盘（inputmode=numeric）没有回车键，没法“下一项”换格（Xik 2026-12-12）；
+    // 用 type=number，iPhone 给带数字和标点、右下角有“下一项”的键盘，安卓给数字键盘加“下一项”。
+    // 格子满三位、空格逗号句点换格、空格子退格删前一格，都在 runtime.js 的 tile-input 键盘处理里
+    if (k === 'type' && v === 'number') { out.push('type="number"'); continue }
     if (k === 'src' && typeof v === 'string' && v.startsWith('/')) { out.push(`src="assets${v}"`); continue }
     // 页面逻辑拼出来的内联样式里也有 rpx，渲染时换算
     if (k === 'style' && hasExpr(v)) out.push(`:style="${esc(`$mp.st(${valueExpr(v)})`)}"`)

@@ -27,7 +27,7 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
 }
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerif.woff?v=a7b971da") format("woff");
+  src: url("../assets/fonts/PBlossomSerif.woff?v=fce0fff7") format("woff");
   font-weight: 300 700;
   font-display: swap;
 }
@@ -62,6 +62,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 打字时（runtime.js 加 kb-open）底栏让开，不浮在键盘上面挡内容 */
 .tabbar { transition: opacity .2s ease; }
 .kb-open .tabbar { opacity: 0; pointer-events: none; }
+/* 打字时滚动区末尾垫一段输入法那么高的空白，最底下的输入框也能推到输入法上方（runtime.js 量出 --kb-h） */
+.kb-open .content-scroll::after, .kb-open .history-scroll::after { content: ""; display: block; height: var(--kb-h, 0px); }
 /* 高级设置有手机、电脑两种写法（scripts/web-wording.mjs）：手机和小程序一样，电脑是三行 */
 .web-desk { display: none; }
 @media (min-width: 900px) {
@@ -541,3 +543,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .landscape-phone body { overflow: hidden; }
 /* 背景的游光照常在：提示层是透明的，只把页面内容藏起来，留下柔光那一层（.ambient） */
 .landscape-phone .app > :not(.ambient) { visibility: hidden !important; }
+
+/* 三个数字格是 type=number（为了 iPhone 键盘上有“下一项”）：去掉电脑浏览器自带的上下小箭头 */
+.tile-input::-webkit-outer-spin-button, .tile-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tile-input[type=number] { -moz-appearance: textfield; appearance: textfield; }

@@ -535,6 +535,25 @@
     app.directive('longpress', LONGPRESS)
     app.mount('#app')
     window.__page = page
+    // 三个数字格的键盘（Xik 2026-12-12）：
+    // 空格子里按删除 → 回到前一格并删掉它最后一位；空格、逗号、句点 → 换到下一格（和键盘上的“下一项”一样）；
+    // 上下方向键不让它把数字加一减一（type=number 的默认行为）；满三位不再收数字
+    document.addEventListener('keydown', (e) => {
+      const t = e.target
+      if (!t || !t.classList || !t.classList.contains('tile-input')) return
+      const tiles = [...t.closest('.tiles').querySelectorAll('.tile-input')]
+      const index = tiles.indexOf(t)
+      const xlr = page.data.calcMethod === 'xiaoliuren'
+      if (e.key === 'Backspace' && !t.value && index > 0) {
+        e.preventDefault()
+        page[xlr ? 'onXlrDigitBack' : 'onCalcDigitBack'](index)
+      } else if ([' ', ',', '.', '，', '。', '、'].includes(e.key)) {
+        e.preventDefault()
+        if (index < 2) page[xlr ? 'focusXlrDigit' : 'focusCalcDigit'](index + 1)
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault()
+      // type=number 不认 maxlength：满三位后不再收数字，免得藏着的第四位让下一次删除看着没反应
+      else if (/^[0-9]$/.test(e.key) && t.value.length >= 3) e.preventDefault()
+    })
 
     // 网页上没有微信的转发，结果页的“⋯”菜单多一项“复制链接”：链接带上与小程序转发相同的参数，打开就进入这一卦
     // 导出图片里的备注、问事：小程序只内嵌了界面用到的字，画布上这些用户自己写的字交给系统字体；
@@ -777,11 +796,46 @@
       root.style.setProperty('--vis-h', `${probe.offsetHeight}px`)
       root.classList.add('kb-open')
     })
+    // 输入法弹出后，把正在打字的输入框滚到输入法上方（Xik 2026-12-12：别的软件都这样）。
+    // 页面高度冻结着，浏览器自己不会让开；看可见区域（visualViewport）比输入框底边矮多少，就把所在的滚动区往上推多少。
+    // 输入框在页面最底下时滚动区没得可推，打字期间在滚动区末尾垫一段输入法那么高的空白（--kb-h，web.css）
+    const vv = window.visualViewport
+    let revealFrame = 0
+    const reveal = () => {
+      revealFrame = 0
+      const a = document.activeElement
+      if (!vv || !typing() || !root.classList.contains('kb-open')) return
+      root.style.setProperty('--kb-h', `${Math.max(0, Math.round(window.innerHeight - vv.height))}px`)
+      const scroller = a.closest('.content-scroll, .history-scroll')
+      if (!scroller) return
+      const r = a.getBoundingClientRect()
+      const top = vv.offsetTop + 56 // 顶上留出页头
+      const bottom = vv.offsetTop + vv.height - 20
+      const delta = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0
+      if (!delta) return
+      // 整页按比例缩小时，屏幕上的一像素不等于滚动区的一像素
+      const scale = scroller.getBoundingClientRect().height / (scroller.offsetHeight || 1) || 1
+      scroller.scrollTop += delta / scale
+    }
+    // 用定时器合并，不用 requestAnimationFrame：页面不在前台重绘时它会被推迟，第一下就慢了
+    const scheduleReveal = () => { if (!revealFrame) revealFrame = setTimeout(reveal, 16) }
+    if (vv) {
+      vv.addEventListener('resize', scheduleReveal)
+      vv.addEventListener('scroll', scheduleReveal)
+    }
+    // 输入法有时先弹出、有时后弹出（换输入框时不再变高），焦点落定后再补看两次
+    document.addEventListener('focusin', () => {
+      if (!root.classList.contains('kb-open')) return
+      scheduleReveal()
+      setTimeout(scheduleReveal, 300)
+      setTimeout(scheduleReveal, 600)
+    })
     // 在两个输入框之间切换时不松开，等焦点落定再看
     document.addEventListener('focusout', () => setTimeout(() => {
       if (typing()) return
       root.classList.remove('kb-open')
       root.style.removeProperty('--vis-h')
+      root.style.removeProperty('--kb-h')
     }, 100))
   }
 

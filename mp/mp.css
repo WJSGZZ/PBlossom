@@ -53,7 +53,9 @@
   --paper: #0E0E0D;
   --ink: #F2F1EE;
   --subtle: #8D8C87;
-  --hairline: #2B2B29;
+  /* 细线用半透明白：卡片是半透明的浅灰，写死的深灰在卡片上会比底色更暗，看成一道道黑线（Xik 2026-12-12）。
+     半透明白在任何底色上都只比底色亮一点，与浅色模式“比底色深一点”的淡线对应 */
+  --hairline: rgba(255, 255, 255, 0.1);
   --placeholder: rgba(141, 140, 135, 0.5);
   --on-accent: #0E0E0D;
   --lg-tint-a: rgba(255, 255, 255, 0.1);
@@ -1801,8 +1803,8 @@
 
 .history-note {
   min-width: 0;
-  /* 字数在 ui.wxs 的 clip 里截到 10 个字；这里的宽度只兜底，防极端字符撑开 */
-  max-width: calc(300 * var(--rpx));
+  /* 字数在 ui.wxs 的 clip 里截到 10 个字（不随标签变）；宽度要放得下 9 个字加省略号（网页宋体实测约 calc(308 * var(--rpx))），只兜底防极端字符撑开 */
+  max-width: calc(320 * var(--rpx));
   color: var(--subtle);
   font-size: calc(28 * var(--rpx));
   white-space: nowrap;
@@ -2615,6 +2617,10 @@
   letter-spacing: calc(2 * var(--rpx));
 }
 .filter-list { flex: 1; min-width: 0; margin-top: 0; }
+/* 搜索框：和胶囊同高、同底色的一长条，占满这一行 */
+.filter-search { height: calc(61 * var(--rpx)); padding: 0 calc(26 * var(--rpx)); border-radius: calc(999 * var(--rpx)); background: var(--fill); }
+.filter-search-ghost { left: calc(26 * var(--rpx)); font-size: calc(28 * var(--rpx)); }
+.filter-search-input { height: calc(61 * var(--rpx)); font-size: calc(28 * var(--rpx)); }
 .filter-clear { margin-left: auto; }
 
 /* “清除”一直占着位置，没选东西时淡掉、不可点：选、取消时胶囊不会换行跳动 */
