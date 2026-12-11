@@ -8,7 +8,7 @@
 // 不想把自己的访问算进去：在自己常用的浏览器里打开一次 https://wjsgzz.github.io/PBlossom/#toggle-goatcounter，
 // 弹出提示后这台浏览器就不再计数；再打开一次恢复。本机 localhost、127.0.0.1 的访问 count.js 本来就不计。
 ;(function () {
-  const CODE = '' // GoatCounter 站点代码（注册时起的名字）；空着就完全不加载统计
+  const CODE = 'wjsgzz' // GoatCounter 站点代码（注册时起的名字）；空着就完全不加载统计
   if (!CODE) return
 
   const query = new URLSearchParams(location.search)
