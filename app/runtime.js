@@ -402,7 +402,10 @@
   }
 
   // 页面顶部留白按“胶囊按钮”的位置算；网页上没有胶囊，给一个与手机上相近的位置
-  const WEB_CAPSULE = { top: 14, bottom: 40, left: 0, right: 0, width: 0, height: 26 }
+  // 小程序页头让出右上角胶囊按钮的位置（胶囊下沿 + 18px）。网页没有胶囊：电脑照旧；手机屏幕短，顶上少留一点（Xik 2026-12-12）
+  const WEB_CAPSULE = window.matchMedia('(max-width: 899px)').matches
+    ? { top: 8, bottom: 22, left: 0, right: 0, width: 0, height: 14 }
+    : { top: 14, bottom: 40, left: 0, right: 0, width: 0, height: 26 }
 
   // ── Page() ─────────────────────────────────────────────────────────────────
 
