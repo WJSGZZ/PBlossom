@@ -39,7 +39,7 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 网页版与小程序是同一套代码：排盘算法、界面和导出图片都与小程序一致。记录只保存在你自己的浏览器里，不会上传。
 
 ## 功能简介
-- **新启** (Begin)：梅花易数起卦，自动推演本卦、变卦、互卦，以及它们与年月日时干支的生克关系。默认按当前时间起卦，也可在高级设置中指定日期和时间，复现历史卦例。
+- **启新** (Begin)：梅花易数起卦，自动推演本卦、变卦、互卦，以及它们与年月日时干支的生克关系。默认按当前时间起卦，也可在高级设置中指定日期和时间，复现历史卦例。
 - **六壬** (Liuren)：大六壬排盘，支持真太阳时校正，给出天地盘、四课、三传与课体。
 - **往昔** (History)：梅花与六壬的记录统一保存、筛选，手机上长按、电脑上右键点按可删除；网页版可从文件导入卦例，电脑上也能直接把 .txt 拖进网页。
 - **时令** (Seasons)：任选日期时间，查看四柱干支、藏干、节气与月历，支持真太阳时。
@@ -70,11 +70,11 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 
 ## 界面展示
 ### 网页版
-电脑上使用侧边导航与双栏排版，手机浏览器中使用底部导航。梅花示例统一使用 **8、1、1**：地天泰，初爻动；新启输入、排盘结果和导出图相互对应。
+电脑上使用侧边导航与双栏排版，手机浏览器中使用底部导航。梅花示例统一使用 **8、1、1**：地天泰，初爻动；启新输入、排盘结果和导出图相互对应。
 
 <div align="center">
-  <img width="1280" src="pictures/web/calc.jpg" alt="新启：输入 8、1、1，高级设置收起"/>
-  <p><strong>新启</strong></p>
+  <img width="1280" src="pictures/web/calc.jpg" alt="启新：输入 8、1、1，高级设置收起"/>
+  <p><strong>启新</strong></p>
 <table>
   <tr>
     <td align="center"><img src="pictures/web/meihua.jpg" width="420" alt="梅花结果：地天泰，初爻动"/></td>
@@ -127,13 +127,13 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 <div align="center">
 <table>
   <tr>
-    <td align="center" valign="top"><img src="pictures/miniprogram/calc.png" width="180" alt="小程序新启"/></td>
+    <td align="center" valign="top"><img src="pictures/miniprogram/calc.png" width="180" alt="小程序启新"/></td>
     <td align="center" valign="top"><img src="pictures/miniprogram/history.png" width="180" alt="小程序往昔"/></td>
     <td align="center" valign="top"><img src="pictures/miniprogram/calendar.png" width="180" alt="小程序时令"/></td>
     <td align="center" valign="top"><img src="pictures/miniprogram/faq.png" width="180" alt="小程序常见问题"/></td>
   </tr>
   <tr>
-    <td align="center"><strong>新启</strong></td>
+    <td align="center"><strong>启新</strong></td>
     <td align="center"><strong>往昔</strong></td>
     <td align="center"><strong>时令</strong></td>
     <td align="center"><strong>常见问题</strong></td>

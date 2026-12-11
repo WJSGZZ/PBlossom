@@ -21,7 +21,7 @@ const FAQ_SEEN_KEY = 'pblossom_usage_seen'
 const APP_VERSION = '3.3.2'
 
 const NAV_TABS = [
-  { key: 'calc', label: '新启' },
+  { key: 'calc', label: '启新' },
   { key: 'history', label: '往昔' },
   { key: 'calendar', label: '时令' },
   { key: 'help', label: '常见问题' },
@@ -290,7 +290,7 @@ function loadXlrUtils() {
   if (!xlrUtilsCache) xlrUtilsCache = require('../../utils/xiaoliuren.js')
   return xlrUtilsCache
 }
-// 新启三种方法的左右次序：切换时表单朝前进方向滑走、新表单从另一边进来
+// 启新三种方法的左右次序：切换时表单朝前进方向滑走、新表单从另一边进来
 const MODE_ORDER = ['meihua', 'xiaoliuren', 'liuren']
 
 function makeCalendarGanzhiParts(value) {
@@ -552,7 +552,7 @@ Page({
     historyYears: [],   // 往昔里出现过的年份，新的在前
     historyYearSel: [],
     historyAccSel: [],  // 反馈筛选：符合 / 部分 / 不符，单选
-    // 与新启切换同一次序（梅花、小六壬、六壬）
+    // 与启新切换同一次序（梅花、小六壬、六壬）
     historyTypes: [{ id: 'meihua', label: '梅花' }, { id: 'xiaoliuren', label: '小六壬' }, { id: 'liuren', label: '六壬' }],
     tagFilterOpen: false,
     filterStyle: 'height:0;',      // 往昔过滤器展开高度，按内容实测
@@ -795,7 +795,7 @@ Page({
   buildShareMessage() {
     const params = this.getShareParams()
     const titleMap = {
-      calc: '新启 · PBlossom',
+      calc: '启新 · PBlossom',
       meihua: '梅花 · PBlossom',
       liuren: '六壬 · PBlossom',
       'liuren-form': '六壬 · PBlossom',
@@ -1147,7 +1147,7 @@ Page({
     this.setData(strip)
   },
 
-  // 新启页顶部“此刻”的四柱（23 点起算次日，与起卦一致）。
+  // 启新页顶部“此刻”的四柱（23 点起算次日，与起卦一致）。
   // 时间用手机的系统时间和时区，与起卦一致；跟上次显示的比，变了的柱带上翻牌动画
   buildNowStrip(now = new Date()) {
     const calUtils = loadCalendarUtils()
@@ -1223,7 +1223,7 @@ Page({
   enterLiurenResult(liurenResult, sourceTab = 'liuren', extra = {}) {
     this._pauseAmbient(700)
     const displayData = buildLiurenDisplayData(liurenResult)
-    // 结果类型只决定当前如何展示，不能修改新启表单独立保留的模式选择。
+    // 结果类型只决定当前如何展示，不能修改启新表单独立保留的模式选择。
     this.setData(Object.assign({
       activeTab: sourceTab,
       liurenResult,
@@ -1833,7 +1833,7 @@ Page({
 
   enterXlrResult(xlrResult, sourceTab = 'calc', extra = {}) {
     this._pauseAmbient(700)
-    // 结果类型只决定当前如何展示，不改新启表单保留的方法选择
+    // 结果类型只决定当前如何展示，不改启新表单保留的方法选择
     this.setData(Object.assign({
       activeTab: sourceTab,
       xlrResult,
@@ -1885,7 +1885,7 @@ Page({
     wx.setClipboardData({ data: this.data.xlrResult.reportText || '', success: () => this.showCopiedToast('结果已复制') })
   },
 
-  // ── Calc (新启) ───────────────────────────────────────────────────────────
+  // ── Calc (启新) ───────────────────────────────────────────────────────────
 
   toggleCalcAdvanced() {
     this._pauseAmbient(450)
@@ -4584,7 +4584,7 @@ const FAQ_DATA = [
   {
     "question": "【新手】如何开始？",
     "answer": [
-      "心中默念问题5s以上，在「新启」页的三个格子里输入三个数字，然后点击「起卦」即可生成结果。",
+      "心中默念问题5s以上，在「启新」页的三个格子里输入三个数字，然后点击「起卦」即可生成结果。",
       "获取数字的方式：",
       "· 翻书找三个页码",
       "· 现在能想到的三个数字",
@@ -4642,7 +4642,7 @@ const FAQ_DATA = [
     "answer": [
       "---注意：切勿过分相信AI解读！---",
       "此为测试版本，排盘经过测试大部分准确，但仍不敢保证。",
-      "在「新启」页切换到「六壬」，打开「真太阳时」完成校准，然后点击「排盘」。",
+      "在「启新」页切换到「六壬」，打开「真太阳时」完成校准，然后点击「排盘」。",
       "点击结果页右上角的「…」，选择「复制文字」，把结果文本和下面的提示词一起发给 AI。",
       "--------",
       "请按大六壬分析我贴出的 PBlossom 排盘。先明确所问的一件事、当前进展和我的处境；不足时先问最多 3 个关键问题。",
@@ -7837,7 +7837,7 @@ function recalculateFromStored(storedItem) {
     historyPillars: (storedItem.ganzhiText || '').split(/\s+/).filter(Boolean),
     cards,
   })
-  // 与新启走同一套装饰：结论卡、阴阳标记、报告文字都按当前规则重算，往昔打开的梅花结果页与新启一致
+  // 与启新走同一套装饰：结论卡、阴阳标记、报告文字都按当前规则重算，往昔打开的梅花结果页与启新一致
   return decorateResult(result)
 }
 

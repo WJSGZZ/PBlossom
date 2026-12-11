@@ -177,7 +177,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-sidebar { display: none; }
 
 @media (min-width: 900px) {
-  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，新启这类页面一屏放得下。
+  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，启新这类页面一屏放得下。
      --frame 是所有页面共用的内容区宽度，--top 是页头的固定位置：每一页的标题都在同一个地方 */
   .mp-root {
     --rpx: clamp(0.6px, calc(100vh / 1150), 0.8px);
@@ -295,7 +295,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ── 电脑宽屏（宽于 1100px）：两栏。结果页、时令、常见问题是瀑布流（卡片占几行由 app/layout.js 按高度算） ── */
 @media (min-width: 1100px) {
-  /* 新启右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
+  /* 启新右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
      往昔的筛选框用同样的左栏宽度，两页的切换框在同一位置、同样大小 */
   .mp-root { --now-scale: 0.63; --aside: calc(638 * var(--rpx) * var(--now-scale)); --gap-x: 40px; }
   .history-head > .segmented { width: calc(100% - var(--aside) - var(--gap-x)); }
@@ -314,7 +314,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .page > .stack:has(> .faq-panel) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .page > .stack > .page-header { grid-column: 1 / -1; }
 
-  /* 新启：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
+  /* 启新：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
      表单的外层（.form-swap）和高级设置那块面板在电脑上不占盒子（display: contents），
      里面的卡片直接排进这张两栏网格，高级设置展开的内容才能放到右栏 */
   .page > .stack:has(> .now-strip) {
