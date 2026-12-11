@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { webJs, webWxml, checkAllUsed, FAQ_WEB } from './web-wording.mjs'
+import { webJs, webWxml, checkAllUsed } from './web-wording.mjs'
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MP = path.resolve(process.argv[2] || path.join(WEB, '..', 'miniprogram'))
@@ -24,7 +24,7 @@ const modules = new Map()
 function collect(rel) {
   if (modules.has(rel)) return
   // 统一成 LF 换行（个别小程序文件是 CRLF）
-  const raw = rel === 'data/faq.js' ? FAQ_WEB : fs.readFileSync(path.join(MP, rel), 'utf8')
+  const raw = fs.readFileSync(path.join(MP, rel), 'utf8')
   const src = webJs(rel, raw.replace(/\r\n/g, '\n'))
   modules.set(rel, src)
   for (const m of src.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) collect(resolve(rel, m[1]))
