@@ -2060,7 +2060,7 @@ Page({
     this.saveHistoryItems(historyItems, { currentResult })
   },
 
-  // 查看应期图上的某一格：f 是横向位置（0–1）。只在换了一格时更新，并轻震一下
+  // 查看应期图上的某一格：f 是横向位置（0–1）。只在换了一格时更新；不震动（Xik 2026-12-11）
   _yqPickAt(f) {
     const r = this.data.currentResult
     const st = r && r.conclusion && r.conclusion.yingqi && r.conclusion.yingqi.strip
@@ -2071,12 +2071,9 @@ Page({
     const p = st.points[i]
     // 曲线画在图里 40–160rpx 这一段（见 _drawYq：画布上移 12rpx、再留 12rpx 边）
     this.setData({ yqPick: Object.assign({}, p, { i, at: Math.round((i + 0.5) / n * 10000) / 100, top: Math.round((40 + 1.2 * p.y) * 10) / 10 }) })
-    if (this._yqHasPicked) wx.vibrateShort({ type: 'light' })
-    this._yqHasPicked = true
   },
 
   _yqClear() {
-    this._yqHasPicked = false
     if (this.data.yqPick) this.setData({ yqPick: null })
   },
 
