@@ -491,8 +491,11 @@
     const exportResultImage = page.exportResultImage
     page.exportResultImage = async (...args) => {
       const model = typeof page._resultModel === 'function' ? page._resultModel() : null
-      if (model && model.note && document.fonts) {
-        try { await document.fonts.load('16px "PBlossomSerif"', model.note) } catch (e) {}
+      // 类象原文也不在小程序内嵌的字里，一并先载好
+      const wx = model && model.wuxiang ? model.wuxiang.groups.map((g) => g.rows.map((r) => r.text + r.modern).join('')).join('') : ''
+      const text = (model && model.note || '') + wx
+      if (text && document.fonts) {
+        try { await document.fonts.load('16px "PBlossomSerif"', text) } catch (e) {}
       }
       return exportResultImage.apply(page, args)
     }

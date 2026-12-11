@@ -56,7 +56,7 @@
   }
 
   // 两栏底边对齐：较矮一栏多出的高度平分给这一栏里能拉长的几张卡（每张卡里怎么分见 web.css），
-  // 不全堆在一张卡上（Xik 2026-12-11：备注卡被拉出一大块空白）。反馈卡只有一行、备注卡拉长后中间空，除非没得选否则不拉
+  // 不全堆在一张卡上（Xik 2026-12-11：备注卡被拉出一大块空白）。三卦、类象、反馈、备注卡拉长后都只会空出一块，一律不拉
   function alignBottoms(kids, heights) {
     const cols = new Map()
     kids.forEach((el, i) => {
@@ -73,9 +73,10 @@
     const short = a.bottom < b.bottom ? a : b
     const target = Math.max(a.bottom, b.bottom)
     if (target - short.bottom < 2) return
-    const stiff = (i) => kids[i].querySelector('.acc-seg, .note-input')
-    let pick = short.items.filter((i) => !stiff(i))
-    if (!pick.length) pick = short.items.filter((i) => !kids[i].querySelector('.acc-seg')).slice(-1)
+    // 三卦卡、类象卡内容固定，拉长只会在下面空一块；反馈、备注同理
+    const stiff = (i) => kids[i].classList.contains('hex-card') || kids[i].classList.contains('wx-card') || kids[i].querySelector('.acc-seg, .note-input')
+    // 只拉长能把空白均匀分开的卡（结论、时序）；矮的一栏里没有这种卡，就让两栏底边差一点，不在卡片里留一块空白
+    const pick = short.items.filter((i) => !stiff(i))
     if (!pick.length) return
     const extra = {}
     pick.forEach((i) => { extra[i] = 0 })

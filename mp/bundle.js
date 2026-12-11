@@ -7731,8 +7731,11 @@ function decorateResult(result) {
   else delete next.conclusion
   // 物象只在网页有（utils/wanxiang.js）；按标签预先排好体、用两行，标签一换页面直接取
   const wxg = next.cards && next.cards.length ? wanxiang.byTag(next.cards[0], next.cards[1]) : null
-  if (wxg) next.wuxiang = wxg
-  else delete next.wuxiang
+  if (wxg) {
+    next.wuxiang = wxg
+    // 页面上要把七个标签都排进类象卡（叠在一起，卡片高度不随点选变），给一份按标签次序的列表
+    next.wuxiangList = Object.keys(wxg).map((tag) => ({ tag, aspects: wxg[tag] }))
+  } else { delete next.wuxiang; delete next.wuxiangList }
   if (next.cards && next.cards.length && next.cards[0].lines) {
     next.reportText = makeReport(next)
   }
@@ -9750,6 +9753,20 @@ function pickIdx(list, i) {
   return i >= 0 && i < list.length ? i : 0
 }
 
+// 类象卡：所有标签、所有方面叠在同一格里，这一层要不要显示（标签对、方面对）
+function wxOn(r, tag, ai, akey, aidx) {
+  if (!r || !r.tags || !r.tags.length || r.tags[0] !== tag) return false
+  var list = r.wuxiang && r.wuxiang[tag]
+  if (!list) return false
+  var want = akey === (r.id || r.timestamp) + tag ? aidx : 0
+  return ai === pickIdx(list, want)
+}
+
+// 还没选标签（或选的是自定义标签，没有类象）
+function wxNone(r) {
+  return !(r && r.tags && r.tags.length && r.wuxiang && r.wuxiang[r.tags[0]])
+}
+
 function hasTag(tags, tag) {
   if (!tags) return false
   for (var i = 0; i < tags.length; i++) if (tags[i] === tag) return true
@@ -9859,6 +9876,8 @@ function yqCancel(e, owner) {
 }
 
 module.exports = {
+  wxOn: wxOn,
+  wxNone: wxNone,
   pickIdx: pickIdx,
   yqStart: yqStart,
   yqMove: yqMove,
