@@ -16,6 +16,7 @@
       // 先去掉上一轮的拉长，量出每张卡片本来的高度
       kids.forEach((el) => { if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = ''; el.style.removeProperty('--grow') } })
       const heights = kids.map((el) => el.getBoundingClientRect().height)
+      if (isResult(stack)) balance(kids, heights)
       kids.forEach((el, i) => { el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((heights[i] + GAP) / ROW))}` })
       if (isResult(stack)) alignBottoms(kids, heights)
     })
@@ -26,6 +27,29 @@
   function isResult(stack) {
     return stack.querySelector(':scope > .hex-card, :scope > .info-card, .xlr-meta') !== null
   }
+  // 结果页没在 web.css 里指定栏的卡片（结论、时序、反馈等），按先后放进当时较矮的一栏，两栏高度尽量接近。
+  // 卡片长高（如三卦卡加了物象）时自动换栏，不用每加一块内容就重排一次（Xik 2026-12-11：右栏只剩三卦卡、被拉长出一大块空白）
+  function balance(kids, heights) {
+    const colH = [0, 0]
+    const free = []
+    kids.forEach((el, i) => {
+      if (el.dataset.free) el.style.gridColumn = ''
+      if (!el.offsetParent) return
+      const fixed = getComputedStyle(el).gridColumnStart
+      if (fixed === 'auto' || el.dataset.free) { el.dataset.free = '1'; free.push(i) }
+      else if (fixed === '1' || fixed === '2') colH[Number(fixed) - 1] += heights[i] + GAP
+    })
+    // 能换栏的卡片不多（梅花至多三四张），把每种分法都试一遍，取两栏高度差最小的；差不多时靠前的放左栏
+    let best = null
+    for (let mask = 0; mask < 1 << free.length; mask++) {
+      const h = colH.slice()
+      free.forEach((i, k) => { h[(mask >> k) & 1] += heights[i] + GAP })
+      const d = Math.abs(h[0] - h[1])
+      if (!best || d < best.d - 1) best = { d, mask }
+    }
+    if (best) free.forEach((i, k) => { kids[i].style.gridColumn = String(((best.mask >> k) & 1) + 1) })
+  }
+
   function alignBottoms(kids, heights) {
     const cols = new Map()
     kids.forEach((el, i) => {
