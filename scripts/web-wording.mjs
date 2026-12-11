@@ -3,6 +3,9 @@
 // 这里只剩还没统一的几处：梅花结论与应期只在网页出现（2026-12-11 小程序下架后）、启新提示前的“闭目静思所念”、梅花高级设置的三行排法、六壬导出图的小标题。
 // 每条规则至少要命中一次，否则生成失败——小程序那边改了字，这里要跟着改，不能悄悄失效。
 
+// 网页的版本号，显示在常见问题页底部「关于」卡片上（Xik 2026-12-12）；发新版时改这里
+export const WEB_VERSION = '3.3.3'
+
 // [范围, 小程序原文, 网页说法]；范围是文件路径，'*' 为所有脚本
 const JS_RULES = [
   ['*', "cw, '排盘', 'DETAILS')", "cw, '起课', 'DETAILS')"],
@@ -16,6 +19,7 @@ const JS_RULES = [
 const WXML_RULES = [
   ['>*任取三个正整数，或按当前时间<', '>*闭目静思所念，任取三个正整数，或按当前时间<'],
   ['>*任取三个正整数<', '>*闭目静思所念，任取三个正整数<'],
+  ['<view class="caption">GitHub 仓库</view>', `<view class="caption">GitHub 仓库 · v${WEB_VERSION}</view>`],
 ]
 const used = new Set()
 const swap = (src, from, to, key) => {
