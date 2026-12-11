@@ -3032,7 +3032,7 @@ Page({
       model = {
         kind: 'liuren',
         stamp: cal.solar,
-        // 大标题用第一个课体，副标题写月将临占时、贵人与旬空
+        // 大标题用第一个课体，副标题写月将临时辰、贵人与旬空
         title: (lr.courseTypes && lr.courseTypes[0]) || '六壬',
         subtitle: `${lr.monthGeneral}临${lr.hourBranch}　${lr.nobleMode} ${lr.nobleBranch}　${lr.xun}旬 · ${lr.emptyBranches}空`,
         pillars: d.liurenPillars,
@@ -3049,7 +3049,7 @@ Page({
         info: [
           ['课体', d.liurenCourseTypesStr],
           ['月将', `${lr.monthGeneral}将${lr.monthGeneralOverridden ? '（覆写）' : ''}`],
-          ['占时', `${lr.hourBranch}时${lr.hourBranchOverridden ? '（覆写）' : ''}`],
+          ['时辰', `${lr.hourBranch}时${lr.hourBranchOverridden ? '（覆写）' : ''}`],
           ['贵人', `${lr.nobleMode} ${lr.nobleBranch}，落地盘${lr.nobleEarth}`],
           ['旬空', `${lr.xun}旬 · ${lr.emptyBranches}空`],
           ['中气', cal.jieqiPrev],
@@ -5834,7 +5834,7 @@ function plate(p, m, x, top, w) {
     p.glyphs([{ text: g.heaven, className: g.heavenColorClass }], cx, cy + cell * 0.25, 20, { dotRatio: 0.12 })
     p.text(g.earth, cx, cy + cell * 0.815, { size: 9, color: rgba(C.subtle, 0.8), align: 'center' })
   })
-  p.eyebrow('月将临占时', x + w / 2, top + w / 2 - 22, { align: 'center' })
+  p.eyebrow('月将临时辰', x + w / 2, top + w / 2 - 22, { align: 'center' })
   p.text(m.center, x + w / 2, top + w / 2 - 4, { size: 24, weight: 700, color: C.ink, align: 'center' })
   return w
 }
