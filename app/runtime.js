@@ -772,6 +772,27 @@
     document.addEventListener('dblclick', (e) => {
       if (matchMedia('(pointer: coarse)').matches) e.preventDefault()
     })
+    // 手机上弹出输入法时，有的浏览器（iOS Chrome）把可见高度缩短，按高度算的整页缩放跟着变小、底栏顶到键盘上面（Xik 2026-12-11）。
+    // 输入框获得焦点时把高度冻结在键盘弹出前的值，并藏起底栏；离开输入框再恢复
+    const root = document.documentElement
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;top:0;left:-9px;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none'
+    document.body.appendChild(probe)
+    const typing = () => {
+      const a = document.activeElement
+      return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)
+    }
+    document.addEventListener('focusin', () => {
+      if (!typing() || !matchMedia('(pointer: coarse)').matches || root.classList.contains('kb-open')) return
+      root.style.setProperty('--vis-h', `${probe.offsetHeight}px`)
+      root.classList.add('kb-open')
+    })
+    // 在两个输入框之间切换时不松开，等焦点落定再看
+    document.addEventListener('focusout', () => setTimeout(() => {
+      if (typing()) return
+      root.classList.remove('kb-open')
+      root.style.removeProperty('--vis-h')
+    }, 100))
   }
 
   // 电脑上的侧边栏：只有 logo 和图标，帮助放在最下面；手机上用小程序那条底部页签栏

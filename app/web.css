@@ -57,8 +57,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
    用 svh（工具栏展开时的可见高度），滚动时工具栏收起不会让排版跳；电脑上另有规则（下面 min-width: 900px） */
 .mp-root {
   --rpx: min(calc(min(100vw, 560px) / 750), calc((100vh - 68px) / 1340));
-  --rpx: min(calc(min(100vw, 560px) / 750), calc((100svh - 68px) / 1340));
+  --rpx: min(calc(min(100vw, 560px) / 750), calc((var(--vis-h, 100svh) - 68px) / 1340));
 }
+/* 打字时（runtime.js 加 kb-open）底栏让开，不浮在键盘上面挡内容 */
+.tabbar { transition: opacity .2s ease; }
+.kb-open .tabbar { opacity: 0; pointer-events: none; }
 /* 底栏离屏幕下沿至少 12px：浏览器工具栏在下面时没有安全区，原来只留 4px，贴得太近；页尾留白跟着算，正好让出底栏 */
 .tabbar { bottom: calc(max(env(safe-area-inset-bottom), 12px) + 8 * var(--rpx)); }
 .tab-spacer { height: calc(max(env(safe-area-inset-bottom), 12px) + 136 * var(--rpx) + 16px); }
