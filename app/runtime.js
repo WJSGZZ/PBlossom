@@ -94,10 +94,33 @@
 
   // 操作菜单（wx.showActionSheet）：不学手机从底部弹出，而是贴着点的按钮弹出一个小菜单，
   // 右边与按钮对齐，下方放不下就往上弹；点菜单外面或按 Esc 关闭。电脑和手机网页上一样
+  // 菜单每一项前面一枚线条小图标（24 格、1.8 粗、圆头，和页面里复制图标同一种笔画），按文字认（Xik 2026-12-11）
+  const MENU_ICONS = (() => {
+    const p = (d) => `<path d="${d}"/>`
+    const copy = '<rect x="8.5" y="8.5" width="11" height="11" rx="2.6"/>' + p('M15.5 8.5V6.6a2.1 2.1 0 0 0-2.1-2.1H6.6a2.1 2.1 0 0 0-2.1 2.1v6.8a2.1 2.1 0 0 0 2.1 2.1h1.9')
+    const text = '<rect x="5" y="3.5" width="14" height="17" rx="2.6"/>' + p('M8.5 8.5h7M8.5 12h7M8.5 15.5h4')
+    const code = copy // 复制 PBC 用复制图标
+    const image = '<rect x="3.5" y="5" width="17" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.6"/>' + p('M4 17l4.5-4.5 3 3 3.5-3.5 5 5')
+    const download = p('M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14')
+    const exportUp = p('M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v4.4a2.1 2.1 0 0 0 2.1 2.1h9.8a2.1 2.1 0 0 0 2.1-2.1V13')
+    const file = p('M13.5 3.5H7.1A2.1 2.1 0 0 0 5 5.6v12.8a2.1 2.1 0 0 0 2.1 2.1h9.8a2.1 2.1 0 0 0 2.1-2.1V8.5z') + p('M13.5 3.5v5h5M12 11.5v6M9.5 15l2.5 2.5 2.5-2.5')
+    const clip = '<rect x="5" y="5" width="14" height="15.5" rx="2.6"/><rect x="9" y="3" width="6" height="4" rx="1.4"/>' + p('M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5')
+    const link = p('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1') + p('M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')
+    return {
+      '复制文字': text, '复制 PBC': code, '复制全部 PBC': copy, '导出图片': image, '分享图片': image,
+      '下载记录': download, '保存记录': download, '导出全部记录': exportUp,
+      '从文件导入': file, '从剪贴板导入': clip, '分享链接': link,
+    }
+  })()
+  const menuIcon = (label) => {
+    const body = MENU_ICONS[label]
+    return body ? `<svg class="web-popover-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>` : ''
+  }
+
   function actionSheet(opts) {
     const anchor = lastTrigger && Date.now() - lastTriggerAt < 800 && document.contains(lastTrigger) ? lastTrigger : null
     const el = layer('web-popover-layer', `
-      <div class="web-popover lg" role="menu">${opts.itemList.map((t, i) => `<button class="web-popover-item" role="menuitem" data-i="${i}">${escapeHtml(t)}</button>`).join('')}</div>`)
+      <div class="web-popover lg" role="menu">${opts.itemList.map((t, i) => `<button class="web-popover-item" role="menuitem" data-i="${i}">${menuIcon(t)}<span>${escapeHtml(t)}</span></button>`).join('')}</div>`)
     const menu = el.querySelector('.web-popover')
     const gap = 8
     const vw = window.innerWidth
@@ -535,9 +558,14 @@
       if (page.getCurrentCastRecord()) actions.push(['复制 PBC', () => page.copyCastCode()])
       actions.push([host ? '保存记录' : '下载记录', () => downloadCurrentResult()])
       actions.push(['导出图片', () => page.exportResultImage()])
-      actions.push(['复制链接', () => {
+      // 分享链接：手机上交给系统分享面板（微信、信息、备忘录……），对方打开就是这一卦；
+      // 电脑上没有分享面板，复制链接（Xik 2026-12-11：原来叫「复制链接」）
+      actions.push(['分享链接', () => {
         const url = `${host && host.publicURL ? host.publicURL : location.origin + location.pathname}?${new URLSearchParams(page.getShareParams())}`
-        wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
+        const copy = () => wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
+        if (!host && navigator.share && matchMedia('(pointer: coarse)').matches) {
+          navigator.share({ title: 'PBlossom', url }).catch((err) => { if (!err || err.name !== 'AbortError') copy() })
+        } else copy()
       }])
       actionSheet({
         itemList: actions.map((a) => a[0]),

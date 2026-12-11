@@ -299,9 +299,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .web-popover-layer.on .web-popover { opacity: 1; transform: none; }
 .web-popover-item {
-  height: 44px; padding: 0 16px; border: 0; border-radius: 18px; background: none; text-align: left;
+  height: 44px; padding: 0 16px 0 14px; border: 0; border-radius: 18px; background: none; text-align: left;
   font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; outline: none;
+  display: flex; align-items: center; gap: 12px;
 }
+.web-popover-icon { width: 19px; height: 19px; flex: none; opacity: 0.72; }
 .web-popover-item:focus-visible, .web-popover-item:active { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); }
 @media (hover: hover) and (pointer: fine) { .web-popover-item:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); } }
 .web-mask-image.on { background: rgba(0, 0, 0, 0.5); }
@@ -533,7 +535,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .landscape-phone .rotate-hint img { width: 80px; height: 80px; margin-bottom: 2px; }
 .landscape-phone .rotate-hint p { margin: 0; }
 /* 英文一行照页头小字（BEGIN、HISTORY）的样子：小号、全大写、字距拉开，紧跟在中文下面 */
-.landscape-phone .rotate-hint .rotate-hint-en { margin-top: -8px; font-size: 10px; letter-spacing: 0.2em; opacity: 0.8; }
+/* 英文比中文短（PORTRAIT 约 75px，请竖屏使用约 83px），11px 看得清；字距在末尾多出的那一截用左边同样的内边距抵掉，保持居中 */
+.landscape-phone .rotate-hint .rotate-hint-en { margin-top: -8px; font-size: 11px; letter-spacing: 0.2em; padding-left: 0.2em; }
 .landscape-phone body { overflow: hidden; }
 /* 背景的游光照常在：提示层是透明的，只把页面内容藏起来，留下柔光那一层（.ambient） */
 .landscape-phone .app > :not(.ambient) { visibility: hidden !important; }
