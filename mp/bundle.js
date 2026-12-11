@@ -1381,6 +1381,7 @@ Page({
       xlrResult: null,
     }
     // 点往昔页签总是从“全部”看起；从一条记录返回（goBack）时保留原来的筛选
+    if (tab === 'history') next.historyScrolled = false
     if (tab === 'history' && !e.currentTarget.dataset.keepFilter) { next.historyTypeSel = []; next.historyYearSel = []; next.historyAccSel = []; next.historyTagSel = []; next.tagFilterOpen = false; next.filterStyle = 'height:0;' }
     this.setData(next)
     if (tab === 'history') this.ensureHistoryLoaded()
@@ -2539,6 +2540,8 @@ Page({
     const id = Number(e.currentTarget.dataset.id)
     const record = this.data.historyItems.find(r => r.id === id)
     if (!record) return
+    // 往昔页在看结果时被移除，回来时列表从顶部开始，细线也跟着收起
+    if (this.data.historyScrolled) this.setData({ historyScrolled: false })
 
     if (record.type === 'xiaoliuren') {
       const xlrResult = this.recalculateXlrFromStored(record)
@@ -3645,6 +3648,12 @@ Page({
     })
   },
 
+  // 往昔列表滚离顶部时页头下沿显出细线；只在状态变化时 setData
+  onHistoryScroll(e) {
+    const scrolled = e.detail.scrollTop > 2
+    if (scrolled !== !!this.data.historyScrolled) this.setData({ historyScrolled: scrolled })
+  },
+
   // 一次只展开一个问题（与 iOS 一致）：展开这一个时收起其他的
   toggleFaq(e) {
     const run = this._faqToggleRun = (this._faqToggleRun || 0) + 1
@@ -3666,22 +3675,32 @@ Page({
         .select('#faq-inner-' + index).boundingClientRect()
         .select('#faq-' + index).boundingClientRect()
         .select('.content-scroll').scrollOffset()
+        .select('.content-scroll').boundingClientRect()
+        .select('.tabbar').boundingClientRect()
         .exec((res) => {
           if (this._faqToggleRun !== run) return
           const h = res[0] ? res[0].height : 200
           patch[`faqItems[${index}].open`] = true
           patch[`faqItems[${index}].answerStyle`] = `height:${h}px;`
-          // 展开的同时把这一条滚到页面上方（胶囊按钮下面），从问题本身开始读。
-          // 上方若有一条正在收起，它收起的高度会把这一条往上带，目标位置要减掉
+          // 点开的问题原地不动，只在答案露不全时往下滚到刚好看全为止，问题本身最多滚到页面上方（胶囊按钮下面）。
+          // 原来每次都把问题滚到最上面，整页跟着动，看着累（Xik 2026-12-11）。
+          // 上方若有一条正在收起，它收起的高度会把这一条往上带，同时往回滚同样多，问题看上去不动
           const row = res[1]
           const offset = res[2]
+          const box = res[3]
+          const bar = res[4]
           let target = null
-          if (row && offset) {
+          if (row && offset && box) {
             let shift = 0
             this.data.faqItems.forEach((other, i) => {
               if (i < index && other.open) shift += parseFloat(String(other.answerStyle).replace('height:', '')) || 0
             })
-            target = Math.max(0, offset.scrollTop + row.top - shift - this._faqTopInset)
+            const bottom = (bar && bar.height ? bar.top : box.bottom) - 16
+            const room = row.top - this._faqTopInset
+            const need = row.top + row.height + h - bottom
+            const delta = room < 0 ? room : Math.min(Math.max(need, 0), room)
+            target = Math.max(0, offset.scrollTop - shift + delta)
+            if (Math.abs(target - offset.scrollTop) < 1) target = null
           }
           this.setData(patch, () => {
             if (item.isUsage) this.markFaqSeen()

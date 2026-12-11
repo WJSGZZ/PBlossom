@@ -474,7 +474,9 @@
           value = $event.target && 'value' in $event.target ? $event.target.value : undefined
         } else value = $event
         const target = { dataset, id }
-        fn({ type: name, currentTarget: target, target, detail: { value } })
+        const detail = { value }
+        if ($event instanceof Event && $event.type === 'scroll') detail.scrollTop = $event.target.scrollTop
+        fn({ type: name, currentTarget: target, target, detail })
       },
     }
     app.directive('mp-focus', {

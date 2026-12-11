@@ -1682,21 +1682,36 @@
 }
 
 .history-head {
+  position: relative;
   flex-shrink: 0;
-  padding: 0 calc(56 * var(--rpx));
+  padding: 0 calc(56 * var(--rpx)) calc(20 * var(--rpx));
 }
 
-/* 列表在筛选栏下方单独滚动；顶端一小段渐隐，记录滑上去时是慢慢淡出，而不是被一刀切断 */
+/* 页头与筛选固定，列表在下面单独滚动。不用渐隐（文字半透明地化掉不好看，Xik 2026-12-11）：
+   记录从页头下沿干净地滑进去；列表滚动后页头下沿出现一条细线，回到顶部时线消失 */
+.history-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(1 * var(--rpx));
+  background: var(--hairline);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.history-head-scrolled::after {
+  opacity: 1;
+}
+
 .history-scroll {
   flex: 1;
   min-height: 0;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(28 * var(--rpx)));
-  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(28 * var(--rpx)));
 }
 
 .history-list {
-  /* 顶部留出渐隐那一段，静止时第一条记录不被淡化 */
-  padding: calc(28 * var(--rpx)) calc(56 * var(--rpx)) 0;
+  padding: calc(8 * var(--rpx)) calc(56 * var(--rpx)) 0;
 }
 
 .history-row {

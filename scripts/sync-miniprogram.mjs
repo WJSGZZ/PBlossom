@@ -153,7 +153,7 @@ ast.children = ast.children.filter((n) => {
 })
 
 const TAGS = { view: 'div', text: 'span', image: 'img', block: 'template', 'scroll-view': 'div', canvas: 'canvas', input: 'input', picker: 'mp-picker', switch: 'mp-switch' }
-const EVENTS = { bindtap: 'click', bindlongpress: 'longpress', bindinput: 'input', bindchange: 'change', bindconfirm: 'keydown.enter', bindfocus: 'focus', bindblur: 'blur', bindtouchend: 'touchend', bindtouchcancel: 'touchcancel' }
+const EVENTS = { bindtap: 'click', bindlongpress: 'longpress', bindinput: 'input', bindchange: 'change', bindconfirm: 'keydown.enter', bindfocus: 'focus', bindblur: 'blur', bindtouchend: 'touchend', bindtouchcancel: 'touchcancel', bindscroll: 'scroll' }
 const DROP = new Set(['bindtouchstart', 'bindtouchmove', 'hover-class', 'scroll-y', 'enhanced', 'bounces', 'show-scrollbar', 'always-embed', 'cursor-color', 'mode', 'wx:key', 'wx:for-item', 'wx:for-index', 'confirm-type'])
 const KEEP_ON_PICKER = new Set(['mode', 'range', 'value', 'start', 'end', 'fields'])
 
