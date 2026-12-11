@@ -18,6 +18,14 @@ const HISTORY_BACKUP_KEY = `${STORAGE_KEY}_backup_v1`
 const HISTORY_MIGRATION_KEY = `${STORAGE_KEY}_migrated_v2`
 // 旧记录只表示进入过帮助页，不能算读过使用建议，因此不沿用旧 key。
 const FAQ_SEEN_KEY = 'pblossom_usage_seen'
+// 复制文字里的备注行：现在叫「备注：」，2026-12-11 以前的记录写的是「问事：」，两种都认
+function swapNoteLine(text, oldNote, line) {
+  for (const key of ['备注：', '问事：']) {
+    const s = key + oldNote
+    if (text.indexOf(s) >= 0) return text.replace(s, line)
+  }
+  return text
+}
 const APP_VERSION = '3.3.2'
 
 const NAV_TABS = [
@@ -670,7 +678,7 @@ Page({
     xlrCustomTime: false,          // 手动编辑后固定；“现在”恢复跟随时钟
     xlrDateStr: '',
     xlrTimeStr: '',
-    xlrDigits: ['', '', ''],       // 报的三个数；全空则按计算时间
+    xlrDigits: ['', '', ''],       // 报的三个数；全空则按开始时间
     xlrActiveIndex: -1,
     xlrFocus0: false,
     xlrFocus1: false,
@@ -1393,7 +1401,7 @@ Page({
     try {
       code = castCode.encode(castCode.fromRecord(this.getCurrentCastRecord()))
     } catch (err) {
-      this.showCustomToast(err && err.code === 'too-long' ? `问事超过 ${castCode.MAX_QUESTION} 字，删短后再复制` : '这一卦生成不了 PBC')
+      this.showCustomToast(err && err.code === 'too-long' ? `备注超过 ${castCode.MAX_QUESTION} 字，删短后再复制` : '这一卦生成不了 PBC')
       return
     }
     wx.setClipboardData({ data: castCode.format(code), success: () => this.showCopiedToast('PBC 已复制') })
@@ -1460,8 +1468,8 @@ Page({
     wx.setClipboardData({
       data: lines.join('\n'),
       success: () => {
-        // 问事超过 30 字的旧记录生不成 PBC，告诉用户有几条没带上，不悄悄丢
-        if (skipped) this.showCustomToast(`已复制 ${lines.length} 条，${skipped} 条问事超过 ${castCode.MAX_QUESTION} 字没带上`, 3000)
+        // 备注超过 30 字的旧记录生不成 PBC，告诉用户有几条没带上，不悄悄丢
+        if (skipped) this.showCustomToast(`已复制 ${lines.length} 条，${skipped} 条备注超过 ${castCode.MAX_QUESTION} 字没带上`, 3000)
         else this.showCopiedToast(`已复制 ${lines.length} 条 PBC`)
       },
     })
@@ -1848,7 +1856,7 @@ Page({
   submitXlr() {
     const { xlrDateStr, xlrTimeStr, xlrDigits } = this.data
     if (!xlrDateStr || !xlrTimeStr) { this.showCustomToast('请选择日期和时间'); return }
-    // 三格都空：按计算时间；只填了一部分，或有 0：提示
+    // 三格都空：按开始时间；只填了一部分，或有 0：提示
     const filled = xlrDigits.filter(Boolean)
     const nums = filled.length ? loadXlrUtils().cleanNums(xlrDigits) : null
     if (filled.length && !nums) { this.showCustomToast('请报满三个数（从 1 起），或全部留空按时间起课'); return }
@@ -1868,8 +1876,8 @@ Page({
     if (!this.data.xlrResult) return
     const val = e.detail.value
     const old = this.data.xlrResult
-    const reportText = old.question ? old.reportText.replace(`问事：${old.question}`, val ? `问事：${val}` : '')
-      : val ? old.reportText.replace(/\n起课：/, `\n问事：${val}\n起课：`) : old.reportText
+    const reportText = old.question ? swapNoteLine(old.reportText, old.question, val ? `备注：${val}` : '')
+      : val ? old.reportText.replace(/\n起课：/, `\n备注：${val}\n起课：`) : old.reportText
     const xlrResult = Object.assign({}, old, { question: val, reportText: reportText.replace(/\n\n/g, '\n') })
     this.setData({ xlrResult })
     const hid = xlrResult._historyId
@@ -2528,9 +2536,9 @@ Page({
         if (liurenMarker) {
           const timeMatch = text.match(/(?:北京时间|阳历时)[：:]\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2})[：:](\d{1,2})/)
           if (!timeMatch) { self.showCustomToast('格式无法识别'); return }
-          const questionMatch = text.match(/问事[：:]\s*(.+)/)
+          const questionMatch = text.match(/(?:备注|问事)[：:]\s*(.+)/)
           const monthGeneralMatch = text.match(/月将[：:]\s*([子丑寅卯辰巳午未申酉戌亥])\s*将?/)
-          const hourBranchMatch = text.match(/占时[：:]\s*([子丑寅卯辰巳午未申酉戌亥])\s*时?/)
+          const hourBranchMatch = text.match(/(?:时辰|占时)[：:]\s*([子丑寅卯辰巳午未申酉戌亥])\s*时?/)
           const nobleLineMatch = text.match(/(?:贵人[：:]\s*)?(昼贵|夜贵)/)
           const dateStr = `${timeMatch[1]}-${pad(Number(timeMatch[2]))}-${pad(Number(timeMatch[3]))}`
           const timeStr = `${pad(Number(timeMatch[4]))}:${pad(Number(timeMatch[5]))}`
@@ -2563,7 +2571,7 @@ Page({
           return
         }
         const numsMatch = text.match(/数字[：:]\s*(\d+)\s+(\d+)\s+(\d+)/)
-        const timeMatch = text.match(/(?:计算|排盘|起卦)时间[：:]\s*(.+)/)
+        const timeMatch = text.match(/(?:开始|计算|排盘|起卦)时间[：:]\s*(.+)/)
         const ganzhiMatch = text.match(/四柱八字[：:]\s*(.+)/)
         const noteMatch = text.match(/【备注】[：:]\s*(.+)/)
         if (!numsMatch || !timeMatch || !ganzhiMatch) { self.showCustomToast('格式无法识别'); return }
@@ -3511,7 +3519,7 @@ Page({
     // Update report text
     if (liurenResult.reportText) {
       const old = this.data.liurenResult.question || '[暂未填写]'
-      liurenResult.reportText = liurenResult.reportText.replace(`问事：${old}`, `问事：${val || '[暂未填写]'}`)
+      liurenResult.reportText = swapNoteLine(liurenResult.reportText, old, `备注：${val || '[暂未填写]'}`)
     }
     this.setData({ liurenResult })
     // Sync to history
@@ -4197,7 +4205,7 @@ function castToFields(cast, identityOnly) {
   }
 
   if (!identityOnly) {
-    const q = cleanText(cast.question, MAX_QUESTION, '问事')
+    const q = cleanText(cast.question, MAX_QUESTION, '备注')
     if (q) put(F.QUESTION, utf8Encode(q))
 
     const tags = []
@@ -4299,7 +4307,7 @@ function fieldsToCast(fields) {
         }
         break
       }
-      case F.QUESTION: cast.question = checkStoredText(f.bytes, MAX_QUESTION, '问事'); break
+      case F.QUESTION: cast.question = checkStoredText(f.bytes, MAX_QUESTION, '备注'); break
       case F.TAGS: {
         const mask = one(f)
         if (!mask) fail('noncanonical', '写出了空的标签')
@@ -5790,7 +5798,7 @@ function drawMeihua(p, m) {
   const cardH = (fn) => heightOf(p, () => fn(0)) + PANEL_PAD * 2
   const colH = (k) => blocks[k].reduce((sum, fn) => sum + cardH(fn), 0) + CARD_GAP * Math.max(0, blocks[k].length - 1)
   // 问事固定在左栏三卦下面；左栏较矮时由问事卡拉长补齐，字靠上，不把三卦卡撑出上下空白
-  add(0, (cx, top, cw) => noteBlock(p, cx, top, cw, '问事 · QUESTION', m.note))
+  add(0, (cx, top, cw) => noteBlock(p, cx, top, cw, '备注 · NOTE', m.note))
   // 右栏较矮且结论有走势图：差额给走势图，右栏不再拉长留白
   if (m.conclusion && m.conclusion.curve && colH(1) < colH(0)) grow = colH(0) - colH(1)
   const tall = Math.max(colH(0), colH(1))
@@ -5944,7 +5952,7 @@ function drawLiuren(p, m) {
 
   if (m.note) {
     y += CARD_GAP
-    y += box(p, bx, y, bw, top => noteBlock(p, bx + PANEL_PAD, top, bw - PANEL_PAD * 2, '问事 · QUESTION', m.note))
+    y += box(p, bx, y, bw, top => noteBlock(p, bx + PANEL_PAD, top, bw - PANEL_PAD * 2, '备注 · NOTE', m.note))
   }
   return signature(p, W, y + 30)
 }
@@ -5985,7 +5993,7 @@ function drawXiaoliuren(p, m) {
   })
   if (m.note) {
     y += CARD_GAP
-    y += box(p, bx, y, bw, top => noteBlock(p, cx, top, cw, '问事 · QUESTION', m.note))
+    y += box(p, bx, y, bw, top => noteBlock(p, cx, top, cw, '备注 · NOTE', m.note))
   }
   return signature(p, W, y + 30)
 }
@@ -8265,7 +8273,7 @@ function buildReport(data) {
   )
   return [
     '【六壬排盘】',
-    `问事：${question || '[暂未填写]'}`,
+    `备注：${question || '[暂未填写]'}`,
     `北京时间：${cal.solar}`,
     `真太阳时：${cal.trueSolarTime ? cal.trueSolarTime + '　东经' + cal.longitude.toFixed(2) + '°' : '无法获取'}`,
     '',
@@ -8470,7 +8478,7 @@ function performXiaoliuren({ dateStr, timeStr, question = '', nums = null }) {
   const reportText = [
     '【小六壬】',
     `时间：${solar}（农历${lunarText}）`,
-    question ? `问事：${question}` : '',
+    question ? `备注：${question}` : '',
     `起课：${n ? `报数 ${n.join(' ')}，` : ''}${steps.map((x) => `${x.label}${n ? ' ' : ''}${x.palace}`).join(' → ')}`,
     `落宫：${palace.name} ${palace.element} ${palace.god}`,
     ...palace.advice.map(([k, v]) => `${k}：${v}`),

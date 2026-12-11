@@ -10,14 +10,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const FAQ_WEB = fs.readFileSync(path.join(HERE, 'faq-web.js'), 'utf8')
 
 // [范围, 小程序原文, 网页说法]；范围是文件路径，'*' 为所有脚本
+// 备注一项两边统一叫「备注」「添加备注」（Xik 2026-12-11），不再换成问事；其余专业词计划之后的版本再统一
 const JS_RULES = [
-  ['*', '备注超过', '问事超过'],
-  ['*', "'备注'", "'问事'"],
-  ['utils/xiaoliuren.js', '计算时间无效', '起课时间无效'],
-  ['*', '计算时间无效', '起卦时间无效'],
-  ['*', '计算时间：', '起卦时间：'],
+  ['utils/xiaoliuren.js', '开始时间无效', '起课时间无效'],
+  ['*', '开始时间无效', '起卦时间无效'],
+  ['*', '开始时间：', '起卦时间：'],
   ['*', '按时间排盘', '按时间起课'],
-  ['*', '有效的计算日期', '有效的起卦日期'],
+  ['*', '有效的开始日期', '有效的起卦日期'],
   ['*', "['时辰', `", "['占时', `"],
   ['*', '月将临时辰', '月将临占时'],
   ['utils/liuren.js', '【排盘信息】', '【起课信息】'],
@@ -27,22 +26,17 @@ const JS_RULES = [
   ['*', '时间偏后。', '应期偏迟。'],
   ['*', '时序只作参考', '应期只作参考'],
   ['*', '时序 · TIMING', '应期 · TIMING'],
-  ['*', '备注 · NOTE', '问事 · QUESTION'],
   ['*', "cw, '排盘', 'DETAILS')", "cw, '起课', 'DETAILS')"],
 ]
 const WXML_RULES = [
   ['handleCalcSubmit"><text>开</text><text>始</text>', 'handleCalcSubmit"><text>起</text><text>卦</text>'],
   ['submitLiuren"><text>开</text><text>始</text>', 'submitLiuren"><text>排</text><text>盘</text>'],
   ['submitXlr"><text>开</text><text>始</text>', 'submitXlr"><text>起</text><text>课</text>'],
-  ['ghost-question">添加备注', 'ghost-question">所问何事'],
   ['row-title">时辰<', 'row-title">占时<'],
   ['info-key">时辰<', 'info-key">占时<'],
   ['>*任取三个正整数，或按当前时间<', '>*闭目静思所念，任取三个正整数，或按当前时间<'],
   ['>*任取三个正整数<', '>*闭目静思所念，任取三个正整数<'],
   ['时序 · TIMING', '应期 · TIMING'],
-  ['备注 · NOTE', '问事 · QUESTION'],
-  ['!currentResult.note}}" class="ghost ghost-note">添加备注', '!currentResult.note}}" class="ghost ghost-note">记下所问之事'],
-  ['ghost-note">添加备注', 'ghost-note">所问何事'],
   ['月将临时辰', '月将临占时'],
   ['filter-key">方法<', 'filter-key">占法<'],
 ]
@@ -59,12 +53,12 @@ export function webJs(rel, src) {
 }
 
 export function webWxml(src) {
-  // 梅花高级设置：小程序展开后是一行（标题 + 日期、时间两颗按钮）；网页保留原来的三行（计算时间 / 日期 / 时间），
+  // 梅花高级设置：小程序展开后是一行（标题 + 日期、时间两颗按钮）；网页保留原来的三行（开始时间 / 日期 / 时间），
   // 电脑上右栏与数字格齐平的排法是照三行调的（Xik 2026-12-10：网页保留之前那样）
   const before = src
-  src = src.replace(/<view class="row row-tall">\s*<view class="row-text">\s*<text class="row-title">计算时间<\/text>\s*<text class="row-link" bindtap="resetCalcTimeToNow">现在<\/text>\s*<\/view>\s*<view class="chips">[\s\S]*?<\/picker>\s*<picker[\s\S]*?<\/picker>\s*<\/view>\s*<\/view>/,
+  src = src.replace(/<view class="row row-tall">\s*<view class="row-text">\s*<text class="row-title">开始时间<\/text>\s*<text class="row-link" bindtap="resetCalcTimeToNow">现在<\/text>\s*<\/view>\s*<view class="chips">[\s\S]*?<\/picker>\s*<picker[\s\S]*?<\/picker>\s*<\/view>\s*<\/view>/,
     `<view class="row">
-                  <text class="row-title">计算时间</text>
+                  <text class="row-title">开始时间</text>
                   <text class="row-link" bindtap="resetCalcTimeToNow">现在</text>
                 </view>
                 <view class="hairline"></view>
@@ -83,9 +77,9 @@ export function webWxml(src) {
                 </picker>`)
   if (src !== before) used.add('meihuaTime')
   WXML_RULES.forEach(([from, to], i) => { src = swap(src, from, to, 'wxml' + i) })
-  // 三处“计算时间”：梅花在前叫起卦时间，六壬、小六壬叫起课时间
+  // 三处“开始时间”：梅花在前叫起卦时间，六壬、小六壬叫起课时间
   let n = 0
-  src = src.replace(/row-title">计算时间</g, () => { used.add('time'); return n++ === 0 ? 'row-title">起卦时间<' : 'row-title">起课时间<' })
+  src = src.replace(/row-title">开始时间</g, () => { used.add('time'); return n++ === 0 ? 'row-title">起卦时间<' : 'row-title">起课时间<' })
   return src
 }
 
