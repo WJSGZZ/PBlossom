@@ -294,16 +294,17 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @media (prefers-color-scheme: dark) { .web-popover-layer { --ink: #F2F1EE; } }
 .web-popover {
   /* 与卡片同一种玻璃（着色、高光边、阴影来自 .lg，折射由 lg.js 加上），着色和模糊比卡片重一些，压在文字上也看得清 */
-  position: fixed; min-width: 180px; padding: 8px; border-radius: 26px; display: flex; flex-direction: column;
+  position: fixed; padding: 8px; border-radius: 28px; display: flex; flex-direction: column;
   opacity: 0; transform: scale(0.92); transition: opacity 0.18s ease, transform 0.25s var(--ease, ease);
 }
 .web-popover-layer.on .web-popover { opacity: 1; transform: none; }
 .web-popover-item {
-  height: 44px; padding: 0 16px 0 14px; border: 0; border-radius: 18px; background: none; text-align: left;
-  font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; outline: none;
-  display: flex; align-items: center; gap: 12px;
+  height: 52px; padding: 0 22px 0 16px; border: 0; border-radius: 20px; background: none; text-align: left;
+  font: inherit; font-size: 17px; color: var(--ink); cursor: pointer; outline: none;
+  display: flex; align-items: center; gap: 14px;
 }
-.web-popover-icon { width: 19px; height: 19px; flex: none; opacity: 0.72; }
+/* 菜单宽度跟着最长的一项走，不留固定最小宽度，右边不空出一截（Xik 2026-12-11：再大一点、窄一点） */
+.web-popover-icon { width: 22px; height: 22px; flex: none; opacity: 0.72; }
 .web-popover-item:focus-visible, .web-popover-item:active { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); }
 @media (hover: hover) and (pointer: fine) { .web-popover-item:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.12); } }
 .web-mask-image.on { background: rgba(0, 0, 0, 0.5); }
@@ -317,7 +318,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-image-btn:active { background: rgba(var(--accent-rgb, 118, 118, 128), 0.1); }
 @media (hover: hover) and (pointer: fine) { .web-image-btn:hover { background: rgba(var(--accent-rgb, 118, 118, 128), 0.1); } }
 /* 手指点的按钮至少 44px 高 */
-@media (pointer: coarse) { .web-image-btn { height: 46px; } .web-popover-item { height: 48px; } }
+@media (pointer: coarse) { .web-image-btn { height: 46px; } .web-popover-item { height: 54px; } }
 .web-image-btn + .web-image-btn { position: relative; }
 .web-image-btn + .web-image-btn::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: rgba(118, 118, 128, 0.25); }
 
