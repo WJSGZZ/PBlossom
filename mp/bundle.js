@@ -5530,16 +5530,18 @@ function hexColumn(p, card, cx, y) {
   p.text(card.name, cx, cy, { size: 20, weight: 600, align: 'center' })
   cy += 26 + 16
   const barW = 52, barH = 5
+  // 爻线左边只有“体”，右边是动爻圆点加“用”，右边更宽：整组往左挪 4，右边的“用”不越过栏间细线（Xik 2026-12-11）
+  const lx = cx - 4
   card.lines.forEach((line, i) => {
-    if (line.roleLabel === '体') p.text('体', cx - barW / 2 - 6, cy - 3.5, { size: 11, weight: 500, color: C.ink, align: 'right' })
+    if (line.roleLabel === '体') p.text('体', lx - barW / 2 - 6, cy - 3.5, { size: 11, weight: 500, color: C.ink, align: 'right' })
     if (line.isYang) {
-      p.roundRect(cx - barW / 2, cy, barW, barH, 2.5, C.ink)
+      p.roundRect(lx - barW / 2, cy, barW, barH, 2.5, C.ink)
     } else {
       const half = (barW - 8) / 2
-      p.roundRect(cx - barW / 2, cy, half, barH, 2.5, C.ink)
-      p.roundRect(cx + barW / 2 - half, cy, half, barH, 2.5, C.ink)
+      p.roundRect(lx - barW / 2, cy, half, barH, 2.5, C.ink)
+      p.roundRect(lx + barW / 2 - half, cy, half, barH, 2.5, C.ink)
     }
-    let rx = cx + barW / 2 + 6
+    let rx = lx + barW / 2 + 5
     if (line.isChanging) { p.dot(rx + 2.5, cy + barH / 2, 2.5, p.accent); rx += 8 }
     if (line.roleLabel === '用') p.text('用', rx, cy - 3.5, { size: 11, weight: 500, color: C.ink })
     cy += barH + 8 + (i === 2 ? 4 : 0)
@@ -5573,8 +5575,10 @@ function hexFoot(p, m, cx, y, cw) {
   let cy = y
   p.rect(cx + 8, cy, cw - 16, 0.5, C.hairline)
   cy += 16
-  const yong = bian.yongElement !== ben.yongElement ? ['用', ben.yongElement, null, bian.yongElement] : ['用', ben.yongElement]
-  roleLine(p, [['体', ben.tiElement], yong], cx + cw / 2, cy, 28)
+  // 体、用写卦名，色条表示五行（与页面、体互用互一致）；旧数据没有卦名时退回写五行
+  const nm = (c, k) => c[k + 'Name'] || c[k + 'Element']
+  const yong = nm(bian, 'yong') !== nm(ben, 'yong') ? ['用', nm(ben, 'yong'), null, nm(bian, 'yong'), ben.yongElement, bian.yongElement] : ['用', nm(ben, 'yong'), null, null, ben.yongElement]
+  roleLine(p, [['体', nm(ben, 'ti'), null, null, ben.tiElement], yong], cx + cw / 2, cy, 28)
   cy += 20 + 10
   // 体互、用互紧跟体用一行，与页面一致
   if (hu && hu.lingData) {
@@ -5586,10 +5590,10 @@ function hexFoot(p, m, cx, y, cw) {
   ben.lingData.forEach((l, i) => {
     const mid = cx + 8 + cellW * i + cellW / 2
     p.text(l.label, mid, cy, { size: 13, color: C.subtle, align: 'center' })
-    p.tag(l.zhi, l.element, mid - p.tagWidth(l.zhi, 18) / 2, cy + 19, 18)
-    p.text(l.rel, mid, cy + 46, { size: 15, weight: 500, align: 'center' })
+    p.tag(l.zhi, l.element, mid - p.tagWidth(l.zhi, 22) / 2, cy + 18, 22)
+    p.text(l.rel, mid, cy + 50, { size: 15, weight: 500, align: 'center' })
   })
-  cy += 46 + 18
+  cy += 50 + 18
   return cy - y
 }
 
@@ -7291,6 +7295,9 @@ function makeCard(key, title, upperNum, lowerNum, yaoLines, changeYao, tiPos, ca
     lowerText: `${lower.name}${lower.element} ${lower.nature}`,
     tiElement,
     yongElement,
+    // 体、用的卦名：页面和导出图上体用一行写卦名，五行由色条表示（与体互、用互同一写法）
+    tiName: tiPos === 'upper' ? upper.name : lower.name,
+    yongName: tiPos === 'upper' ? lower.name : upper.name,
     relationDesc: analyzeRelation(tiElement, yongElement),
     relationParts: makeRelationParts(analyzeRelation(tiElement, yongElement)),
     relationClass: elementLineClass(tiElement),
