@@ -21,13 +21,14 @@ for (const font of [FONT, FONT_FULL]) {
 }
 fs.writeFileSync(cssPath, css)
 
-// index.html、compute.html：本地的 <script src> 和 <link href>（样式表、字体预加载）都换成当前内容的版本号
+// index.html、compute.html：本地的 <script src> 和 <link href>（样式表、字体预加载、主屏幕图标）都换成当前内容的版本号；
+// 图标换了版本号，手机添加到主屏幕时才不会拿到缓存里的旧图
 for (const page of ['index.html', 'compute.html']) {
   const htmlPath = path.join(WEB, page)
   if (!fs.existsSync(htmlPath)) continue
   let html = fs.readFileSync(htmlPath, 'utf8')
   let count = 0
-  html = html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")((?:mp|app|vendor|assets\/fonts)\/[^"?]+)(\?v=[^"]*)?"/g, (m, head, rel) => {
+  html = html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")((?:mp|app|vendor|assets\/fonts)\/[^"?]+|assets\/icon-[^"?]+)(\?v=[^"]*)?"/g, (m, head, rel) => {
     if (!fs.existsSync(path.join(WEB, rel))) return m
     count++
     return `${head}${rel}?v=${hashOf(rel)}"`
