@@ -92,6 +92,36 @@ function accuracyField(item) {
   return ACCURACY_VALUES.indexOf(v) >= 0 ? { accuracy: v } : {}
 }
 
+// 同一卦再次存入（多半是导入 PBC）时合并可改的信息：本机已有的不动，空着的用新来的补上
+function noteOf(item) {
+  if (!item) return ''
+  if (item.type === 'liuren') return item.question || (item.liurenInput && item.liurenInput.question) || ''
+  if (item.type === 'xiaoliuren') return (item.xlrInput && item.xlrInput.question) || (item.xlrResult && item.xlrResult.question) || ''
+  return item.note || ''
+}
+function withNote(item, val) {
+  if (item.type === 'liuren') {
+    const liurenResult = item.liurenResult ? Object.assign({}, item.liurenResult, { question: val }) : item.liurenResult
+    if (liurenResult && liurenResult.reportText) liurenResult.reportText = swapNoteLine(liurenResult.reportText, '[暂未填写]', `备注：${val}`)
+    return Object.assign({}, item, { question: val, liurenInput: Object.assign({}, item.liurenInput, { question: val }), liurenResult })
+  }
+  if (item.type === 'xiaoliuren') {
+    const xlrResult = item.xlrResult ? Object.assign({}, item.xlrResult, { question: val }) : item.xlrResult
+    return Object.assign({}, item, { xlrInput: Object.assign({}, item.xlrInput, { question: val }), xlrResult })
+  }
+  return Object.assign({}, item, { note: val })
+}
+function mergeEditable(existing, incoming) {
+  let out = existing
+  const note = noteOf(incoming)
+  if (note && !noteOf(existing)) out = withNote(out, note)
+  const tags = tagUtils.cleanTags(incoming.tags)
+  if (tags.length && !tagUtils.cleanTags(existing.tags).length) out = Object.assign({}, out, { tags })
+  const acc = accuracyField(incoming).accuracy
+  if (acc && !accuracyField(existing).accuracy) out = Object.assign({}, out, { accuracy: acc })
+  return out
+}
+
 function accentSwatches() {
   return ACCENTS.map(a => {
     if (!a.seasonal) return a
@@ -2065,14 +2095,12 @@ Page({
     this.saveHistoryItems(historyItems, { currentResult })
   },
 
-  // 应期单位：日 / 月 / 年。只重算应期，存进往昔里这一条
+  // 应期单位：日 / 月 / 年。只重算这一次看的应期，不存进往昔——每次打开都从“日”开始（Xik 2026-12-11）
   setYqUnit(e) {
     const unit = e.currentTarget.dataset.unit
     const cur = this.data.currentResult
     if (!cur || (cur.yqUnit || 'day') === unit) return
-    const currentResult = loadDivinationUtils().decorateResult(Object.assign({}, cur, { yqUnit: unit }))
-    const historyItems = this.getHistoryItemsForWrite().map(r => (r.id === currentResult.id ? Object.assign({}, r, { yqUnit: unit }) : r))
-    this.saveHistoryItems(historyItems, { currentResult })
+    this.setData({ currentResult: loadDivinationUtils().decorateResult(Object.assign({}, cur, { yqUnit: unit })) })
   },
 
   // 查看应期图上的某一格：f 是横向位置（0–1）。只在换了一格时更新；不震动（Xik 2026-12-11）
@@ -2254,8 +2282,6 @@ Page({
       ganzhiText: item.ganzhiText || '',
       note: item.note || '',
       tags: tagUtils.cleanTags(item.tags),
-      // 应期单位（日 / 月 / 年），回头核对时才知道当时看的是哪一种；默认日不存
-      ...(item.yqUnit === 'month' || item.yqUnit === 'year' ? { yqUnit: item.yqUnit } : {}),
       ...accuracyField(item),
     }
   },
@@ -2404,6 +2430,9 @@ Page({
       : null
 
     if (existingItem) {
+      // 已有同一卦：本机那条为准，只把它空着的备注、标签、反馈用导入的补上；两边都填了且不同时留本机的
+      const merged = mergeEditable(existingItem, historyItem)
+      if (merged !== existingItem) baseItems.splice(baseItems.indexOf(existingItem), 1, merged)
       if (historyItem.type === 'liuren' && historyItem.liurenResult) {
         historyItem.liurenResult._historyId = existingItem.id
       } else if (historyItem.type === 'xiaoliuren' && historyItem.xlrResult) {
@@ -2423,8 +2452,13 @@ Page({
     if (!serialized) return ''
     const identity = Object.assign({}, serialized)
     delete identity.id
-    delete identity.tags // 标签、应期单位是后来选的，不影响“是不是同一卦”
-    delete identity.yqUnit
+    // 备注、标签、反馈、应期单位都是起卦后能再改的，不影响“是不是同一卦”（Xik 2026-12-11）：
+    // 同一方法、同一开始时间（到秒）、同样的数字与设置就是同一卦，改过备注再导入旧 PBC 也不会多出一条
+    delete identity.tags
+    delete identity.note
+    delete identity.accuracy
+    if (identity.liurenInput) identity.liurenInput = Object.assign({}, identity.liurenInput, { question: '' })
+    if (identity.xlrInput) identity.xlrInput = Object.assign({}, identity.xlrInput, { question: '' })
     return this.stableHistoryStringify(identity)
   },
 
@@ -3919,7 +3953,9 @@ function fillText(ctx, text, x, y) {
   const s = state.size / data.upm
   const width = measureText(ctx, str)
   const align = ctx.textAlign
-  const cx0 = align === 'right' || align === 'end' ? x - width : align === 'center' ? x - width / 2 : x
+  // 居中按墨迹（字宽两边留白不对称，按字宽居中会偏一两个像素）
+  const ink = align === 'center' ? inkBox(ctx, str) : null
+  const cx0 = align === 'right' || align === 'end' ? x - width : align === 'center' ? (ink ? x - (ink.l + ink.r) / 2 : x - width / 2) : x
   // 文字顶端到基线取一个字高：与此前用字体绘制、已经定稿的版式位置一致
   const ascent = state.size
   const baseline = ctx.textBaseline
@@ -3940,13 +3976,84 @@ function fillText(ctx, text, x, y) {
   ctx.fill()
 }
 
+
+// 一段字的墨迹外框（按字形轮廓算，二次曲线取真实极值），相对画字的起点：左对齐的 x、textBaseline 为 top 的 y。
+// 排版用它来居中——字宽两边带留白，宋体字的墨迹又整体偏下，按字宽、字号估的中心常差一两个像素（Xik 2026-12-11）。
+// 有字不在字形数据里（走系统字体）时返回 null，调用方退回原来的估算
+function glyphInk(g) {
+  if (g.ink !== undefined) return g.ink
+  let box = null
+  const grow = (x, y) => {
+    if (!box) box = [x, y, x, y]
+    else { if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y }
+  }
+  g.contours.forEach((pts) => {
+    const n = pts.length
+    if (!n) return
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, true]
+    // 与 traceGlyph 同样展开成首尾相接的二次曲线段
+    const on = []
+    for (let k = 0; k < n; k++) {
+      const p = pts[k], q = pts[(k + 1) % n]
+      on.push(p)
+      if (!p[2] && !q[2]) on.push(mid(p, q))
+    }
+    let s0 = on.findIndex((p) => p[2])
+    if (s0 < 0) return
+    const m = on.length
+    let prev = on[s0], control = null
+    grow(prev[0], prev[1])
+    for (let k = 1; k <= m; k++) {
+      const p = on[(s0 + k) % m]
+      if (!p[2]) { control = p; continue }
+      if (control) {
+        for (const a of [0, 1]) {
+          const d = prev[a] - 2 * control[a] + p[a]
+          if (Math.abs(d) > 1e-9) {
+            const t = (prev[a] - control[a]) / d
+            if (t > 0 && t < 1) {
+              const x = (1 - t) * (1 - t) * prev[0] + 2 * (1 - t) * t * control[0] + t * t * p[0]
+              const y = (1 - t) * (1 - t) * prev[1] + 2 * (1 - t) * t * control[1] + t * t * p[1]
+              grow(x, y)
+            }
+          }
+        }
+      }
+      grow(p[0], p[1])
+      prev = p
+      control = null
+    }
+  })
+  g.ink = box
+  return box
+}
+
+function inkBox(ctx, text) {
+  const state = fontState.get(ctx)
+  const str = String(text)
+  if (!state || !str || !covered(state, str)) return null
+  const s = state.size / state.font.data.upm
+  let x = 0, out = null
+  for (const ch of str) {
+    const g = glyphPath(state.font, ch)
+    const b = glyphInk(g)
+    if (b) {
+      // 字形坐标 y 向上，画布 y 向下；textBaseline 为 top 时基线在 y + 字号
+      const l = x + b[0] * s, r = x + b[2] * s, t = state.size - b[3] * s, bt = state.size - b[1] * s
+      out = out ? { l: Math.min(out.l, l), r: Math.max(out.r, r), t: Math.min(out.t, t), b: Math.max(out.b, bt) } : { l, r, t, b: bt }
+    }
+    x += g.advance * s
+  }
+  return out
+}
+
 // 这段字在某个字重下是否每个字都有字形（字形数据没加载时算没有）
 function coversText(weight, text) {
   const font = glyphFont(weight >= 600 ? 700 : 400)
   return !!font && covered({ font }, String(text))
 }
 
-module.exports = { ready, setFont, measureText, fillText, coversText }
+module.exports = { ready, setFont, measureText, fillText, coversText, inkBox }
 
 }
 defs["assets/fonts/PBlossomGlyphs.js"] = function (module, exports, require) {
@@ -4906,7 +5013,7 @@ defs["utils/season-share.js"] = function (module, exports, require) {
 const WIDTH = 380
 const PAD = 30
 // 宋体字按字形轮廓画出来（见 canvas-text.js），不依赖画布上的字体注册
-const { setFont, measureText, fillText } = require('./canvas-text.js')
+const { setFont, measureText, fillText, inkBox } = require('./canvas-text.js')
 const shareCode = require('./share-code.js')
 
 const PALETTES = {
@@ -5026,6 +5133,11 @@ function drawTracked(ctx, text, x, y, tracking, align = 'left') {
   const widths = chars.map(c => measureText(ctx, c))
   const total = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1)
   let cx = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x
+  if (align === 'center') {
+    // 居中按首字墨迹左边到末字墨迹右边（tests/poster-geometry.cjs 把关）
+    const k0 = inkBox(ctx, chars[0]), k1 = inkBox(ctx, chars[chars.length - 1])
+    if (k0 && k1) cx = x - (k0.l + total - widths[widths.length - 1] + k1.r) / 2
+  }
   ctx.textAlign = 'left'
   chars.forEach((c, i) => {
     fillText(ctx, c, cx, y)
@@ -5091,12 +5203,15 @@ function drawPillar(ctx, parts, cx, top, size, elementStyle) {
   const widths = parts.map(p => measureText(ctx, p.text))
   const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, parts.length - 1)
   let x = cx - total / 2
+  // 整柱按墨迹居中，标记对准各字的墨迹中心
+  const inks = parts.map(p => inkBox(ctx, p.text))
+  if (inks.every(Boolean)) x = cx - (inks[0].l + total - widths[widths.length - 1] + inks[inks.length - 1].r) / 2
   ctx.textBaseline = 'top'
   parts.forEach((p, i) => {
     const { tone, yin } = markOf(p.className)
     ctx.fillStyle = COLORS.ink
     fillText(ctx, p.text, x, top)
-    if (hasMark(elementStyle) && tone) drawMark(ctx, x + widths[i] / 2, top + size * 1.18 + dotR + 1, dotR, tone, yin, elementStyle, false, size)
+    if (hasMark(elementStyle) && tone) drawMark(ctx, inks[i] ? x + (inks[i].l + inks[i].r) / 2 : x + widths[i] / 2, top + size * 1.18 + dotR + 1, dotR, tone, yin, elementStyle, false, size)
     x += widths[i] + gap
   })
   return hasMark(elementStyle) ? size * 1.18 + dotR * 2 + 2 : size * 1.18
@@ -5280,7 +5395,7 @@ const SERIF = 'serif-canvas'
 // 配色与时令分享图共用，随 model.dark 切换深浅
 const { drawBackdrop, drawPanel, drawVeil, drawEyeOff, usePalette, COLORS: C, ELEMENT_COLORS, drawMark, markOf, hasMark } = require('./season-share.js')
 const { yinYangClass } = require('./elements.js')
-const { setFont, measureText, fillText, coversText } = require('./canvas-text.js')
+const { setFont, measureText, fillText, coversText, inkBox } = require('./canvas-text.js')
 const shareCode = require('./share-code.js')
 const { drawPlot } = require('./yq-plot.js')
 
@@ -5309,6 +5424,9 @@ class Painter {
 
   width(text) { return measureText(this.ctx, String(text)) }
 
+  // 当前字号下这段字的墨迹外框（相对左上起点）；走系统字体时为 null。居中一律按墨迹，不按字宽（tests/poster-geometry.cjs 把关）
+  ink(text) { return inkBox(this.ctx, String(text)) }
+
   text(str, x, y, { size = 14, weight = 400, color = C.ink, align = 'left', family = SERIF } = {}) {
     this.font(size, weight, family)
     const w = this.width(str)
@@ -5316,15 +5434,20 @@ class Painter {
       this.ctx.fillStyle = color
       this.ctx.textBaseline = 'top'
       this.ctx.textAlign = 'left'
-      const sx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x
+      const k = align === 'center' ? this.ink(str) : null
+      const sx = align === 'right' ? x - w : align === 'center' ? (k ? x - (k.l + k.r) / 2 : x - w / 2) : x
       fillText(this.ctx, String(str), sx, y)
     }
     return w
   }
 
   // 一行里大小不同的字按竖直中心对齐：midY 是这一行的中线（字形中心约在字号一半处）
+  // 按墨迹的上下中心对齐（宋体字墨迹偏下，按字号一半估会低一两个像素）；量不到墨迹时退回字号一半
   textMid(str, x, midY, opts = {}) {
-    return this.text(str, x, midY - (opts.size || 14) / 2, opts)
+    const size = opts.size || 14
+    this.font(size, opts.weight || 400, opts.family || SERIF)
+    const k = this.ink(str)
+    return this.text(str, x, k ? midY - (k.t + k.b) / 2 : midY - size / 2, opts)
   }
 
   // 宽字距小标签
@@ -5334,6 +5457,11 @@ class Painter {
     const ws = chars.map(c => this.width(c))
     const total = ws.reduce((a, b) => a + b, 0) + 2 * Math.max(0, chars.length - 1)
     let cx = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x
+    if (align === 'center') {
+      // 居中按首字墨迹左边到末字墨迹右边
+      const k0 = this.ink(chars[0]), k1 = this.ink(chars[chars.length - 1])
+      if (k0 && k1) cx = x - (k0.l + total - ws[ws.length - 1] + k1.r) / 2
+    }
     if (!this.dry) {
       this.ctx.fillStyle = color
       this.ctx.textBaseline = 'top'
@@ -5382,6 +5510,9 @@ class Painter {
     const ws = parts.map(p => this.width(p.text))
     const total = ws.reduce((a, b) => a + b, 0) + gap * Math.max(0, parts.length - 1)
     let x = cx - total / 2
+    // 整组按墨迹居中：首字墨迹左边到末字墨迹右边的中点落在 cx 上
+    const inks = parts.map(p => this.ink(p.text))
+    if (inks.every(Boolean)) x = cx - (inks[0].l + total - ws[ws.length - 1] + inks[inks.length - 1].r) / 2
     // 圆点半径约为字号的 16%（直径约三成二，与页面上的比例接近；页面约四成，图片里字排得更密，稍小一点）
     const dotR = Math.max(2.4, size * dotRatio)
     parts.forEach((p, i) => {
@@ -5393,25 +5524,31 @@ class Painter {
         this.ctx.textAlign = 'left'
         fillText(this.ctx, p.text, x, top)
       }
-      if (hasMark(this.style) && tone && !muted && !this.dry) drawMark(this.ctx, x + ws[i] / 2, top + size * 1.2 + dotR + 1, dotR, tone, yin, this.style, false, size)
+      // 标记对准这个字的墨迹中心
+      const mx = inks[i] ? x + (inks[i].l + inks[i].r) / 2 : x + ws[i] / 2
+      if (hasMark(this.style) && tone && !muted && !this.dry) drawMark(this.ctx, mx, top + size * 1.2 + dotR + 1, dotR, tone, yin, this.style, false, size)
       x += ws[i] + gap
     })
     return size * 1.2 + (hasMark(this.style) ? dotR * 2 + 3 : 0)
   }
 
-  // 行内五行小标：字 + 右侧标记；字是一个干支时也标阴阳。标记中心对齐字的墨迹中心（实测约在字号的 0.49 处）
+  // 行内五行小标：字 + 右侧标记；字是一个干支时也标阴阳。标记中心对齐字的墨迹中心
+  // （以前按字号的 0.49 估，实际墨迹中心在约 0.62 处，标记偏高两三个像素，2026-12-11 改为实量）
   tag(text, element, x, y, size) {
     const tone = ELEMENT_COLORS[ELEMENT_CLASS[element]]
     const yin = yinYangClass(text) === 'gz-yin'
+    this.font(size, 500)
+    const k = this.ink(text)
+    const my = y + (k ? (k.t + k.b) / 2 : size * 0.62)
     if (this.style === 'line') {
       // 爻线竖着画在字的左边
       const markW = size * 0.24
-      if (tone && !this.dry) drawMark(this.ctx, x + markW / 2, y + size * 0.49, 0, tone, yin, 'line', true, size)
+      if (tone && !this.dry) drawMark(this.ctx, x + markW / 2, my, 0, tone, yin, 'line', true, size)
       const w = this.text(text, x + markW + 3, y, { size, weight: 500, color: C.ink })
       return w + (tone ? markW + 3 : 0) + 3
     }
     const w = this.text(text, x, y, { size, weight: 500, color: C.ink })
-    if (this.style === 'dot' && tone && !this.dry) drawMark(this.ctx, x + w + 6, y + size * 0.49, 3, tone, yin, 'dot', true)
+    if (this.style === 'dot' && tone && !this.dry) drawMark(this.ctx, x + w + 6, my, 3, tone, yin, 'dot', true)
     return w + (this.style === 'dot' ? 12 : 0)
   }
 
@@ -6179,7 +6316,9 @@ function measureHeight(ctx, model) {
 }
 
 module.exports = {
-  YQ_NOTE, widthFor, measureHeight, drawResult, drawResultCard, drawCalendarCard, CARD_W, CARD_H }
+  YQ_NOTE, widthFor, measureHeight, drawResult, drawResultCard, drawCalendarCard, CARD_W, CARD_H,
+  // 只给 tests/poster-geometry.cjs 用：包一层画笔，记下哪些字要居中
+  _Painter: Painter }
 
 }
 defs["utils/yq-plot.js"] = function (module, exports, require) {
@@ -7619,7 +7758,7 @@ function makeConclusion(cards, result = {}) {
   }
 }
 
-// 应期：从起卦那天往后逐日（或逐月、逐年）查干支，交给 meihua-yingqi 排前三段。单位由用户选，存在记录的 yqUnit 上，默认日
+// 应期：从起卦那天往后逐日（或逐月、逐年）查干支，交给 meihua-yingqi 排前三段。单位由用户临时切换（result.yqUnit，不存进往昔，打开都是日）
 // 按月：第 d 个月取公历第 mo+d 月 20 日的月柱——节多在公历 4–8 日交，20 日必在这个节月里；显示按公历月份，与节月首尾差几天
 // 按年：第 d 年取 y+d 年 7 月 1 日的年柱（已过立春）
 const YQ_UNITS = ['day', 'month', 'year']
@@ -7874,6 +8013,7 @@ function recalculateFromStored(storedItem) {
   ]
 
   const result = Object.assign({}, storedItem, {
+    yqUnit: undefined, // 旧记录存过的应期单位不再沿用，打开都从日开始
     inputNums: inputNums.slice(0, 3).map(Number), // 原数照存照显，只在计算时取余
     ganzhiParts: makeGanzhiParts(storedItem.ganzhiText || ''),
     historyPillars: (storedItem.ganzhiText || '').split(/\s+/).filter(Boolean),

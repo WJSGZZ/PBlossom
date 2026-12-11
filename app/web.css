@@ -51,6 +51,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 小程序的滚动区高 100vh。手机浏览器里 100vh 是工具栏收起后的最大高度，比实际看得到的高，
    最下面一截会藏在浏览器的地址栏、工具栏后面拉不出来；改用实际可见高度（dvh），老浏览器仍用 vh */
 .content-scroll { height: 100vh; height: 100dvh; }
+/* 手机网页：浏览器的地址栏、工具栏占掉上下一截，可见高度比小程序短，启新一屏放不下就能上下滑，开始按钮还被底栏挡住
+   （Xik 2026-12-11）。可见高度不够时整体按比例缩小：启新整页约 1242rpx，加上页头 58px 和底栏下方留白正好一屏；高度够时不变。
+   用 svh（工具栏展开时的可见高度），滚动时工具栏收起不会让排版跳；电脑上另有规则（下面 min-width: 900px） */
+.mp-root {
+  --rpx: min(calc(min(100vw, 560px) / 750), calc((100vh - 86px) / 1250));
+  --rpx: min(calc(min(100vw, 560px) / 750), calc((100svh - 86px) / 1250));
+}
+/* 底栏离屏幕下沿至少 12px：浏览器工具栏在下面时没有安全区，原来只留 4px，贴得太近；页尾留白跟着算，正好让出底栏 */
+.tabbar { bottom: calc(max(env(safe-area-inset-bottom), 12px) + 8 * var(--rpx)); }
+.tab-spacer { height: calc(max(env(safe-area-inset-bottom), 12px) + 136 * var(--rpx) + 16px); }
 
 /* 小程序组件的网页对应物 */
 .content-scroll, .history-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
