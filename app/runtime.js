@@ -212,6 +212,28 @@
     }
     return q
   }
+  // 存一个文本文件（往昔「导出 PBC 文件」）：手机上交给系统分享面板（可「存储到文件」、发给别人），
+  // 电脑上直接下载。iPhone 桌面网页 App 里直接下载会打开一个没有返回键的预览页，所以手机优先走分享
+  function saveTextFile({ name, data, success, fail }) {
+    const blob = new Blob([data], { type: 'text/plain;charset=utf-8' })
+    if (host && host.saveFile) { host.saveFile(blob, name); if (success) success(); return }
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'text/plain' }) : null
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).then(() => success && success(), (err) => fail && fail({ errMsg: err && err.name === 'AbortError' ? 'cancel' : 'fail' }))
+      return
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+    if (success) success()
+  }
+
   // FAQ 的高度和定位同步推进，避免原生 smooth 在内容尚未展开时被截断后补滚。
   let faqScrollFrame = 0
   function cancelFaqScroll() { cancelAnimationFrame(faqScrollFrame); faqScrollFrame = 0 }
@@ -320,6 +342,7 @@
 
   window.wx = {
     scrollFaqTo,
+    saveTextFile,
     cancelFaqScroll,
     getStorageSync(key) {
       try { const v = localStorage.getItem(STORE_PREFIX + key); return v == null ? '' : JSON.parse(v) } catch (e) { return '' }
@@ -623,8 +646,7 @@
       },
     })
 
-    // ── 导出（网页专有）：每条记录一个 .txt，内容与“复制文字”相同，下载后还能从文件导入；
-    //    导出全部记录时打成一个 zip ──
+    // ── 导出（网页专有）：结果页的「下载记录」存这一卦的 .txt，内容与“复制文字”相同，下载后还能从文件导入 ──
     function recordFileName(r) {
       const liuren = r.type === 'liuren'
       const input = r.liurenInput || {}
@@ -656,85 +678,9 @@
       const record = d.historyItems.find((r) => r.id === id)
       saveFile(new Blob([text], { type: 'text/plain;charset=utf-8' }), record ? recordFileName(record) : `PBlossom ${today()}.txt`)
     }
-    function exportAllRecords() {
-      const records = page.data.historyItems || []
-      if (!records.length) { toast('暂无记录'); return }
-      const enc = new TextEncoder()
-      const used = new Map()
-      const files = []
-      for (const r of records) {
-        const text = page.historyRecordText(r)
-        if (!text) continue
-        // 同名的记录（同一时刻的同一卦）加上序号
-        let name = recordFileName(r)
-        const n = (used.get(name) || 0) + 1
-        used.set(name, n)
-        if (n > 1) name = name.replace(/\.txt$/, ` (${n}).txt`)
-        files.push({ name, data: enc.encode(text) })
-      }
-      if (!files.length) { toast('暂无记录'); return }
-      saveFile(makeZip(files), `PBlossom 往昔 ${today()}.zip`)
-      toast(`已导出 ${files.length} 条`)
-    }
-    // 最简单的 zip：不压缩（存储），文件名用 UTF-8（第 11 位标记），解压软件都认得中文名
-    const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-      let c = n
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1
-      return c >>> 0
-    })
-    function crc32(bytes) {
-      let c = 0xFFFFFFFF
-      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8)
-      return (c ^ 0xFFFFFFFF) >>> 0
-    }
-    function makeZip(files) {
-      const enc = new TextEncoder()
-      const now = new Date()
-      const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)
-      const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()
-      const parts = []
-      const central = []
-      let offset = 0
-      for (const f of files) {
-        const name = enc.encode(f.name)
-        const crc = crc32(f.data)
-        const local = new DataView(new ArrayBuffer(30))
-        local.setUint32(0, 0x04034b50, true)
-        local.setUint16(4, 20, true)
-        local.setUint16(6, 0x0800, true)
-        local.setUint16(8, 0, true)
-        local.setUint16(10, time, true)
-        local.setUint16(12, date, true)
-        local.setUint32(14, crc, true)
-        local.setUint32(18, f.data.length, true)
-        local.setUint32(22, f.data.length, true)
-        local.setUint16(26, name.length, true)
-        parts.push(local, name, f.data)
-        const cd = new DataView(new ArrayBuffer(46))
-        cd.setUint32(0, 0x02014b50, true)
-        cd.setUint16(4, 20, true)
-        cd.setUint16(6, 20, true)
-        cd.setUint16(8, 0x0800, true)
-        cd.setUint16(10, 0, true)
-        cd.setUint16(12, time, true)
-        cd.setUint16(14, date, true)
-        cd.setUint32(16, crc, true)
-        cd.setUint32(20, f.data.length, true)
-        cd.setUint32(24, f.data.length, true)
-        cd.setUint16(28, name.length, true)
-        cd.setUint32(42, offset, true)
-        central.push(cd, name)
-        offset += 30 + name.length + f.data.length
-      }
-      const size = central.reduce((n, p) => n + p.byteLength, 0)
-      const end = new DataView(new ArrayBuffer(22))
-      end.setUint32(0, 0x06054b50, true)
-      end.setUint16(8, files.length, true)
-      end.setUint16(10, files.length, true)
-      end.setUint32(12, size, true)
-      end.setUint32(16, offset, true)
-      return new Blob([...parts, ...central, end], { type: 'application/zip' })
-    }
+    // 导出全部记录：和小程序同一份（page.exportCastFile），一个 .txt、每行一条 PBC，可以再从文件导入（Xik 2026-12-11）。
+    // 原来是每条记录的文字各存一个 .txt 再打成 zip
+    function exportAllRecords() { page.exportCastFile() }
     // 拖文件进网页
     let dragDepth = 0
     let dropHint = null

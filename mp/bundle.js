@@ -1515,14 +1515,44 @@ Page({
 
   // 往昔里的全部记录 → 每行一条完整 PBC（含问事、标签、反馈），复制到剪贴板；可整段贴回“从剪贴板导入”
   copyAllCastCodes() {
-    const lines = []
-    this.getHistoryItemsForWrite().forEach((item) => {
-      try { lines.push(castCode.format(castCode.encode(castCode.fromRecord(this.serializeHistoryItem(item))))) } catch (err) { /* 备注超长的旧记录生不成 PBC，跳过 */ }
-    })
+    const lines = this._allCastLines()
     if (!lines.length) { this.showCustomToast('暂无记录'); return }
     wx.setClipboardData({
       data: lines.join('\n'),
       success: () => this.showCopiedToast('PBC 已复制'),
+    })
+  },
+
+  _allCastLines() {
+    const lines = []
+    this.getHistoryItemsForWrite().forEach((item) => {
+      try { lines.push(castCode.format(castCode.encode(castCode.fromRecord(this.serializeHistoryItem(item))))) } catch (err) { /* 备注超长的旧记录生不成 PBC，跳过 */ }
+    })
+    return lines
+  },
+
+  // 往昔全部记录导出成一个 txt 文件，每行一条 PBC，和「复制全部 PBC」内容一样（Xik 2026-12-11）。
+  // 文件可以存下来备份；要导回时打开文件全选复制，再「从剪贴板导入」。
+  // 网页由 runtime.js 的 wx.saveTextFile 下载或交给系统分享；小程序写进本地文件后用「发送给朋友 / 文件传输助手」带出去
+  exportCastFile() {
+    const lines = this._allCastLines()
+    if (!lines.length) { this.showCustomToast('暂无记录'); return }
+    const now = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const name = `PBlossom-PBC-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.txt`
+    const data = lines.join('\n') + '\n'
+    const failed = (err) => { if (!/cancel/i.test(String(err && err.errMsg))) this.showCustomToast('导出失败') }
+    if (wx.saveTextFile) {
+      wx.saveTextFile({ name, data, success: () => this.showCustomToast('已导出'), fail: failed })
+      return
+    }
+    const filePath = `${wx.env.USER_DATA_PATH}/${name}`
+    wx.getFileSystemManager().writeFile({
+      filePath,
+      data,
+      encoding: 'utf8',
+      success: () => wx.shareFileMessage({ filePath, fileName: name, success: () => this.showCustomToast('已导出'), fail: failed }),
+      fail: failed,
     })
   },
 
@@ -1667,10 +1697,11 @@ Page({
   openHistoryMenu() {
     wx.showActionSheet({
       // 不提供“清空全部记录”：误触的后果太大，记录只能逐条长按删除
-      itemList: ['从剪贴板导入', '复制全部 PBC'],
+      itemList: ['从剪贴板导入', '复制全部 PBC', '导出全部记录'],
       success: (res) => {
         if (res.tapIndex === 0) this.importFromClipboard()
         if (res.tapIndex === 1) this.copyAllCastCodes()
+        if (res.tapIndex === 2) this.exportCastFile()
       },
     })
   },
@@ -3636,22 +3667,6 @@ Page({
       })
       this.saveHistoryItems(historyItems)
     }
-  },
-
-  // 一条往昔记录的文字，与“复制文字”相同（网页导出全部记录、下载文字时用）
-  historyRecordText(record) {
-    if (!record) return ''
-    if (record.type === 'liuren') {
-      const result = this.recalculateLiurenFromStored(record)
-      return (result && result.reportText) || ''
-    }
-    if (record.type === 'xiaoliuren') {
-      const result = this.recalculateXlrFromStored(record)
-      return (result && result.reportText) || ''
-    }
-    const utils = loadDivinationUtils()
-    const result = utils.recalculateFromStored(record)
-    return result ? utils.decorateResult(result).reportText || '' : ''
   },
 
   copyLiurenResult() {
