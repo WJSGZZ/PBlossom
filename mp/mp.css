@@ -2684,3 +2684,29 @@
   gap: calc(16 * var(--rpx));
   margin-top: calc(32 * var(--rpx));
 }
+
+/* ── 物象（只在网页有）：体用、四令下面，细线隔开；类名小字灰，原文墨色，现代引申淡色 ── */
+.wx-block {
+  margin-top: calc(28 * var(--rpx));
+  padding-top: calc(24 * var(--rpx));
+  border-top: calc(1 * var(--rpx)) solid var(--hairline);
+  text-align: left;
+}
+.wx-head {
+  color: var(--subtle);
+  font-size: calc(22 * var(--rpx));
+  letter-spacing: calc(2 * var(--rpx));
+  margin-bottom: calc(16 * var(--rpx));
+}
+.wx-head-row { display: flex; justify-content: space-between; align-items: baseline; }
+.wx-close { color: var(--ink); font-size: calc(24 * var(--rpx)); padding: calc(8 * var(--rpx)) 0 calc(8 * var(--rpx)) calc(24 * var(--rpx)); }
+.wx-line { display: flex; align-items: flex-start; gap: calc(20 * var(--rpx)); padding: calc(10 * var(--rpx)) 0; }
+.wx-who { display: flex; align-items: center; gap: calc(8 * var(--rpx)); flex-shrink: 0; min-width: calc(120 * var(--rpx)); }
+.wx-rows { flex: 1; min-width: 0; }
+.wx-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(4 * var(--rpx)) calc(14 * var(--rpx)); padding: calc(6 * var(--rpx)) 0; font-size: calc(26 * var(--rpx)); line-height: 1.55; }
+.wx-cat { color: var(--subtle); font-size: calc(22 * var(--rpx)); flex-shrink: 0; min-width: calc(64 * var(--rpx)); }
+.wx-text { color: var(--ink); flex: 1; min-width: 0; }
+.wx-modern { color: var(--subtle); font-size: calc(24 * var(--rpx)); flex-basis: 100%; padding-left: calc(78 * var(--rpx)); }
+.wx-full .wx-row { border-bottom: calc(1 * var(--rpx)) solid var(--hairline); padding: calc(12 * var(--rpx)) 0; }
+.wx-full .wx-row:last-of-type { border-bottom: 0; }
+.wx-src { color: var(--subtle); font-size: calc(20 * var(--rpx)); margin-top: calc(16 * var(--rpx)); }
