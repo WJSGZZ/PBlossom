@@ -111,7 +111,7 @@ const APPEARANCES = [
   { id: 'light', name: '浅色' },
   { id: 'dark', name: '深色' },
 ]
-const CALC_LABELS = ['上卦', '下卦', '动爻']
+const CALC_LABELS = ['上', '下', '动']  // 3.3.3 审核被拒后由上卦、下卦、动爻改短（Xik 2026-12-11）
 const FAQ_SOURCE = require('../../data/faq.js')
 const { buildLiurenDisplayData } = require('../../utils/liuren-display.js')
 const { makeGanzhiParts } = require('../../utils/elements.js')
@@ -4612,8 +4612,6 @@ const FAQ_DATA = [
     "question": "「梅花」的结论和应期如何得出？",
     "answer": [
       "---注意：结论与应期仅供参考！---",
-      "· 结论：看体卦和用卦的生克，现状看本卦，过程看互卦，结果看变卦；再看体卦在年月日时里旺不旺，动爻的爻辞只占一小部分。合成 0–5 分，分五档。",
-      "· 应期：用卦数加开始时间的时辰定大约多久（按日、月或年，自己选），再按每段的干支与体卦的生克，挑出最可能有结果的三段。",
       "规则来自《梅花易数》，分数和权重是本系统自定的，原书没有，请结合实际情况判断。"
     ]
   },
