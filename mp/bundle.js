@@ -8142,7 +8142,8 @@ function byTag(ben, bian) {
     const aspects = tags[tag].aspects || [{ name: '', cats: tags[tag].cats || [] }]
     out[tag] = aspects.map((a) => ({
       name: a.name,
-      groups: who.map((w) => Object.assign({}, w, { rows: rowsOf(w.name, a.cats || []) })),
+      // plain：只显示原文、不带现代引申（如学业下的求名，现代引申是职业，放在学业里会误导）
+      groups: who.map((w) => Object.assign({}, w, { rows: rowsOf(w.name, a.cats || []).map((r) => (a.plain ? Object.assign({}, r, { modern: '' }) : r)) })),
     }))
   })
   return out
@@ -8976,9 +8977,21 @@ module.exports = {
   "学业": {
    "aspects": [
     {
-     "name": "考试",
+     "name": "录取",
      "cats": [
-      "求名"
+      "谋旺"
+     ]
+    },
+    {
+     "name": "面试",
+     "cats": [
+      "谒见"
+     ]
+    },
+    {
+     "name": "状态",
+     "cats": [
+      "人事"
      ]
     }
    ]
