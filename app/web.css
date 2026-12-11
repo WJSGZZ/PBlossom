@@ -237,8 +237,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     width: var(--frame); max-width: none; margin-left: auto; margin-right: auto; padding-left: 0; padding-right: 0;
   }
   .page { padding-top: var(--top) !important; }
-  /* 页头右侧的“⋯”与大标题的文字中线对齐（标题行高 76×1.15，按钮 64） */
-  .page-header > .circle-btn { align-self: flex-end; margin: 0 0 calc((76 * 1.15 - 64) / 2 * var(--rpx)); }
+  /* 页头右上角的圆按钮和手机一样贴着页头顶端，每一页（时令、往昔、结果页）都在同一高度（Xik 2026-12-11：要每页对齐） */
+  .page-header > .circle-btn, .page-header > .header-actions { align-self: flex-start; margin: 0; }
+  .page-header .circle-btn { margin-top: 0; }
   .history-screen { left: var(--side); padding-top: var(--top) !important; }
   /* 结果页：返回和“⋯”放在页头的位置，内容从下面开始 */
   .result-bar { top: var(--top) !important; left: calc(var(--side) + var(--gutter)); right: var(--gutter); }

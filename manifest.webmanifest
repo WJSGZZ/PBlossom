@@ -3,6 +3,7 @@
   "short_name": "PBlossom",
   "start_url": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#FFFFFF",
   "theme_color": "#F5F4F1",
   "icons": [
