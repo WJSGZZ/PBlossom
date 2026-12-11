@@ -4842,7 +4842,7 @@ const FAQ_DATA = [
     ]
   },
   {
-    "question": "「梅花」的结论和应期如何得出？",
+    "question": "「梅花」的结论和应期算法",
     "webOnly": true,
     "answer": [
       "---注意：结论与应期仅供参考！---",
