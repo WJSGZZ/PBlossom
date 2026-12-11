@@ -185,6 +185,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     0 4px 14px var(--lg-drop),
     0 1px 3px rgba(0, 0, 0, 0.04);
 }
+/* 手机上，跟着页面走的卡片、格子、分段控件不做背后模糊：背后是缓慢游动的柔光，每动一帧手机都要把每块玻璃背后重新模糊一遍，
+   点击和动画都被拖慢（Xik 2026-12-11）。背后本是柔和渐变，模糊前后几乎看不出差别；浮在内容上的底栏、圆按钮、弹出菜单仍是玻璃 */
+@media (max-width: 899px) {
+  .card, .panel, .tile, .segmented, .reveal-block, .primary-btn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 /* 浮在内容上的玻璃（侧边栏、页签栏、圆按钮、弹出菜单）投影更深，像悬起来 */
 .tabbar, .web-sidebar, .circle-btn, .web-popover, .web-dialog, .web-toast-box, .web-image-actions, .web-drop-box {
   box-shadow: 0 14px 36px var(--lg-lift), 0 3px 10px var(--lg-drop);

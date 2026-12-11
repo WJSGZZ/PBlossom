@@ -1138,6 +1138,9 @@ Page({
     // “此刻”跟着时钟走：每几秒对一次，换时辰、换日、交节时变了的那一柱翻上来（与时令的四柱同一种动画）
     clearInterval(this._nowTimer)
     this._nowTimer = setInterval(() => this._tickNowStrip(), 5000)
+    // 打开后空闲时先把往昔读好，第一次点「往昔」不用现算
+    clearTimeout(this._historyPreload)
+    this._historyPreload = setTimeout(() => { if (!this.data.historyLoaded) this.ensureHistoryLoaded() }, 1500)
     if (!this.data.currentResult) return
     const currentResult = loadDivinationUtils().decorateResult(this.data.currentResult)
     this.setData({ currentResult })
@@ -2386,11 +2389,14 @@ Page({
   // 以后的版本修好了读法，这些记录会重新出现在列表里
   persistSerializedHistory(serializedItems) {
     if (!this._unreadableHistory) this.readStoredHistoryItems()
+    // 记下这次写入的时间：存储里还是这个时间，说明没人改过，进往昔不必重读
+    const updatedAt = Math.max(Date.now(), (this._historyStamp || 0) + 1)
     wx.setStorageSync(STORAGE_KEY, {
       version: HISTORY_STORAGE_VERSION,
-      updatedAt: Date.now(),
+      updatedAt,
       items: serializedItems.filter(Boolean).concat(this._unreadableHistory || []),
     })
+    this._historyStamp = updatedAt
   },
 
   backupLegacyHistory(raw) {
@@ -2535,8 +2541,18 @@ Page({
     return Number.isFinite(parsed) ? parsed : (Number(item && item.id) || 0)
   },
 
+  // 进往昔时只在存储里的记录变过（别的页面、别的标签页改过）才重读：每次都把全部记录重新排一遍盘，
+  // 50 条在手机上要半秒多，点「往昔」明显发钝（Xik 2026-12-11）
   ensureHistoryLoaded() {
+    if (this.data.historyLoaded && this._historyStamp && this._storedHistoryStamp() === this._historyStamp) return
     this.loadHistory()
+  },
+
+  _storedHistoryStamp() {
+    try {
+      const stored = wx.getStorageSync(STORAGE_KEY)
+      return stored && stored.updatedAt ? stored.updatedAt : 0
+    } catch (e) { return 0 }
   },
 
   loadHistory() {

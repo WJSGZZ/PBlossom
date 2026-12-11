@@ -19,6 +19,10 @@
     ['.web-popover, .web-dialog, .web-drop-box', { bezel: 20, k: 0.5, max: 70, blur: 14 }],
     ['.web-toast-box, .web-image-actions', { bezel: 14, k: 0.8, max: 40, blur: 14 }],
   ]
+  // 手机上只给浮在内容上的元素做折射（底栏、圆按钮、浮层），卡片和格子不做，省下每帧的重算（web.css 同时去掉它们的背后模糊）
+  if (window.matchMedia('(max-width: 899px)').matches) {
+    for (let i = TARGETS.length - 1; i >= 0; i--) if (/\.card|\.tile|\.segmented/.test(TARGETS[i][0])) TARGETS.splice(i, 1)
+  }
   // 磨砂：输出的明暗压到 [lo, hi] 之间（0～1 原样输出是 0 和 1）
   const FROST = [0.05, 0.99]
 
