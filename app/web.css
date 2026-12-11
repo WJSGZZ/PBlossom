@@ -27,7 +27,7 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
 }
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerif.woff?v=787efa62") format("woff");
+  src: url("../assets/fonts/PBlossomSerif.woff?v=11e3164d") format("woff");
   font-weight: 300 700;
   font-display: swap;
 }
@@ -521,3 +521,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @media (prefers-reduced-motion: reduce) {
   .faq-answer, .faq-answer-inner, .faq-item-open .faq-answer-inner { transition: none; }
 }
+
+/* 手机横屏时的「请竖屏使用」：盖住整页，只有图标和一行字；转回竖屏就消失（runtime.js 加 landscape-phone） */
+.rotate-hint { display: none; }
+.landscape-phone .rotate-hint {
+  position: fixed; inset: 0; z-index: 2147483647;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: #F5F4F1; color: #8D8C87;
+  font-family: "PBlossomSerif", "Noto Serif SC", "Songti SC", STSong, serif; font-size: 15px; letter-spacing: 0.1em;
+}
+.landscape-phone .rotate-hint img { width: 48px; height: 48px; }
+.landscape-phone .rotate-hint p { margin: 0; }
+.landscape-phone body { overflow: hidden; }
+@media (prefers-color-scheme: dark) { .landscape-phone .rotate-hint { background: #0E0E0D; color: #8D8C87; } }
