@@ -353,6 +353,29 @@
   font-weight: 600;
 }
 
+/* 六壬高级设置：月将、时辰、贵人一行三格，格间一道细竖线 */
+.adv-trio {
+  display: flex;
+}
+
+.adv-pick {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.adv-pick + .adv-pick {
+  border-left: calc(1 * var(--rpx)) solid var(--hairline);
+}
+
+.adv-cell {
+  min-height: calc(104 * var(--rpx));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(14 * var(--rpx));
+  white-space: nowrap;
+}
+
 .chips {
   display: flex;
   gap: calc(12 * var(--rpx));

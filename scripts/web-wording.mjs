@@ -30,11 +30,13 @@ export function webJs(rel, src) {
 }
 
 export function webWxml(src) {
-  // 梅花高级设置：小程序展开后是一行（标题 + 日期、时间两颗按钮）；网页保留原来的三行（开始时间 / 日期 / 时间），
-  // 电脑上右栏与数字格齐平的排法是照三行调的（Xik 2026-12-10：网页保留之前那样）
+  // 高级设置：小程序（和手机网页）梅花是一行（标题 + 日期、时间两颗按钮），六壬是月将、时辰、贵人一行三格；
+  // 电脑网页右栏与数字格齐平的排法是照三行调的，电脑上仍用三行（Xik 2026-12-10 网页保留三行；2026-12-11 手机要和小程序一样）。
+  // 两种都写进页面，web.css 按屏幕宽度只显示一种
   const before = src
   src = src.replace(/<view class="row row-tall">\s*<view class="row-text">\s*<text class="row-title">开始时间<\/text>\s*<text class="row-link" bindtap="resetCalcTimeToNow">现在<\/text>\s*<\/view>\s*<view class="chips">[\s\S]*?<\/picker>\s*<picker[\s\S]*?<\/picker>\s*<\/view>\s*<\/view>/,
-    `<view class="row">
+    (m) => `<view class="web-phone">${m}</view><view class="web-desk">
+                <view class="row">
                   <text class="row-title">开始时间</text>
                   <text class="row-link" bindtap="resetCalcTimeToNow">现在</text>
                 </view>
@@ -51,14 +53,21 @@ export function webWxml(src) {
                     <text class="row-title">时间</text>
                     <text class="row-value {{calcCustomTime ? 'row-value-set' : ''}}">{{u.hm(calcTimeStr)}}</text>
                   </view>
-                </picker>`)
+                </picker></view>`)
   if (src !== before) used.add('meihuaTime')
+  const beforeTrio = src
+  src = src.replace(/<view class="adv-trio">[\s\S]*?<\/picker>\s*<\/view>(?=\s*<\/view>\s*<\/view>)/, (m) => {
+    const rows = [...m.matchAll(/<picker class="adv-pick" ([^>]*)>\s*<view class="adv-cell">([\s\S]*?)<\/view>\s*<\/picker>/g)]
+      .map(([, attrs, body]) => `<picker ${attrs}><view class="row">${body}</view></picker>`)
+    return `<view class="web-phone">${m}</view><view class="web-desk">${rows.join('<view class="hairline"></view>')}</view>`
+  })
+  if (src !== beforeTrio) used.add('liurenAdv')
   WXML_RULES.forEach(([from, to], i) => { src = swap(src, from, to, 'wxml' + i) })
   return src
 }
 
 export function checkAllUsed() {
-  const all = [...JS_RULES.map((_, i) => 'js' + i), ...WXML_RULES.map((_, i) => 'wxml' + i), 'meihuaTime']
+  const all = [...JS_RULES.map((_, i) => 'js' + i), ...WXML_RULES.map((_, i) => 'wxml' + i), 'meihuaTime', 'liurenAdv']
   const miss = all.filter((k) => !used.has(k))
   if (miss.length) throw new Error('网页用词规则没有命中（小程序文字改了？）：' + miss.map((k) => k.startsWith('js') ? JS_RULES[+k.slice(2)][1] : k.startsWith('wxml') ? WXML_RULES[+k.slice(4)][0] : k).join('、'))
 }
