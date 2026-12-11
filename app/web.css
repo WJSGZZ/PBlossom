@@ -527,7 +527,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .landscape-phone .rotate-hint {
   position: fixed; inset: 0; z-index: 2147483647;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  background: #F5F4F1; color: #8D8C87;
+  color: #8D8C87;
   font-family: "PBlossomSerif", "Noto Serif SC", "Songti SC", STSong, serif; font-size: 15px; letter-spacing: 0.1em;
 }
 .landscape-phone .rotate-hint img { width: 80px; height: 80px; margin-bottom: 2px; }
@@ -535,4 +535,5 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 英文一行照页头小字（BEGIN、HISTORY）的样子：小号、全大写、字距拉开，紧跟在中文下面 */
 .landscape-phone .rotate-hint .rotate-hint-en { margin-top: -8px; font-size: 10px; letter-spacing: 0.2em; opacity: 0.8; }
 .landscape-phone body { overflow: hidden; }
-@media (prefers-color-scheme: dark) { .landscape-phone .rotate-hint { background: #0E0E0D; color: #8D8C87; } }
+/* 背景的游光照常在：提示层是透明的，只把页面内容藏起来，留下柔光那一层（.ambient） */
+.landscape-phone .app > :not(.ambient) { visibility: hidden !important; }
