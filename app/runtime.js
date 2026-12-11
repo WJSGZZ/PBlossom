@@ -378,11 +378,9 @@
         (p) => ok(opts, { latitude: p.coords.latitude, longitude: p.coords.longitude }),
         (err) => {
           fail(opts, { errMsg: err.message })
-          // 小程序那边只说“获取失败”；网页把原因说清楚（替换掉刚弹的那句），用户才知道去哪里打开定位
-          const why = err.code === 1 ? '浏览器没有定位权限：在地址栏左侧的网站设置里允许“位置”'
-            : err.code === 2 ? (host ? '定位不可用：请打开手机的定位服务' : '定位不可用：请在系统设置的“定位服务”里允许这个浏览器使用定位')
-            : '定位超时，请稍后再试'
-          toast(why, 4000)
+          // 小程序那边只说“获取失败”；网页按原因换成一句短话（替换掉刚弹的那句）。顶部通知只写结论，不写操作步骤（Xik 2026-12-11）
+          const why = err.code === 1 ? '没有定位权限' : err.code === 2 ? '定位不可用' : '定位超时'
+          toast(why)
         },
         { timeout: 10000, maximumAge: 600000 })
     },
@@ -583,12 +581,11 @@
     //    解析直接复用小程序的“从剪贴板导入”。可以在往昔的“⋯”菜单里选文件，也可以把文件拖进网页 ──
     async function importFiles(files) {
       const list = [...files].filter((f) => /\.(txt|text|md)$/i.test(f.name) || f.type.startsWith('text/'))
-      if (!list.length) { toast('请选择 .txt 文本文件'); return }
+      if (!list.length) { toast('请选 .txt 文件'); return }
       const before = page.data.historyItems.length
-      let failed = 0
       const realToast = page.showCustomToast
       const realClip = wx.getClipboardData
-      page.showCustomToast = (text) => { if (text !== '导入成功') failed++ }
+      page.showCustomToast = () => {}  // 逐个文件的提示不弹，最后合成一句
       try {
         for (const f of list) {
           const text = await f.text()
@@ -601,7 +598,7 @@
       }
       const added = page.data.historyItems.length - before
       if (added > 0) page.switchTab({ currentTarget: { dataset: { tab: 'history' } } })
-      toast(added ? `已导入 ${added} 条${failed ? `，${failed} 个无法识别` : ''}` : '格式无法识别')
+      toast(added ? `已导入 ${added} 条` : '格式无法识别')
     }
     function pickFiles() {
       const input = document.createElement('input')
