@@ -2685,12 +2685,13 @@
   margin-top: calc(32 * var(--rpx));
 }
 
-/* ── 类象卡（只在网页有）：各层叠在同一格（wx-stack），只显示当前一层；卡片高度取最高的一层，点选不改变大小 ── */
-.wx-stack { display: grid; position: relative; margin-top: calc(20 * var(--rpx)); }
-.wx-layer { grid-area: 1 / 1; }
-.wx-off, .wx-hide { visibility: hidden; pointer-events: none; }
-.wx-empty { align-self: center; text-align: center; padding: calc(24 * var(--rpx)) 0; }
-.wx-hint { color: var(--subtle); font-size: calc(26 * var(--rpx)); line-height: 1.6; }
+/* ── 类象卡（只在网页有）：只有当前一层占位置，卡片高度正好是内容的高度，不留空白（Xik 2026-12-12）。
+   其余各层叠在上面、不占位置也看不见，电脑排版据此量出最高的一层，分栏按它算，点选时别的卡不动（web/app/layout.js） ── */
+.wx-stack { position: relative; margin-top: calc(20 * var(--rpx)); }
+.wx-layer { display: flex; flex-direction: column; }
+.wx-off, .wx-hide { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; }
+.wx-hint { color: var(--subtle); font-size: calc(24 * var(--rpx)); line-height: 1.6; padding: calc(8 * var(--rpx)) 0; }
+.wx-dash { color: var(--hairline); }
 .wx-aspects { display: flex; flex-wrap: wrap; gap: calc(12 * var(--rpx)); margin-bottom: calc(20 * var(--rpx)); }
 .wx-chip { padding: calc(8 * var(--rpx)) calc(24 * var(--rpx)); font-size: calc(24 * var(--rpx)); }
 .wx-group + .wx-group { margin-top: calc(16 * var(--rpx)); padding-top: calc(16 * var(--rpx)); border-top: calc(1 * var(--rpx)) solid var(--hairline); }
@@ -2701,8 +2702,6 @@
 .wx-cat { color: var(--subtle); font-size: calc(22 * var(--rpx)); width: calc(52 * var(--rpx)); flex-shrink: 0; }
 .wx-text { color: var(--ink); flex: 1; min-width: 0; }
 .wx-modern { color: var(--subtle); font-size: calc(24 * var(--rpx)); flex-basis: 100%; padding-left: calc(192 * var(--rpx)); }
-/* 整张属类表：盖在这一格上，在格子里滚动，不把卡片撑大 */
-.wx-full { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow-y: auto; }
 .wx-head-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: calc(8 * var(--rpx)); }
 .wx-full-title { color: var(--ink); font-size: calc(26 * var(--rpx)); font-weight: 600; }
 .wx-close { color: var(--ink); font-size: calc(24 * var(--rpx)); padding: calc(8 * var(--rpx)) 0 calc(8 * var(--rpx)) calc(24 * var(--rpx)); }

@@ -21,10 +21,28 @@
       // 先去掉上一轮的拉长，量出每张卡片本来的高度
       kids.forEach((el) => { if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = ''; el.style.removeProperty('--grow') } })
       const heights = kids.map((el) => el.getBoundingClientRect().height)
-      if (isResult(stack)) balance(kids, heights)
-      kids.forEach((el, i) => { el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((heights[i] + GAP) / ROW))}` })
-      if (isResult(stack)) alignBottoms(kids, heights)
+      // 类象卡跟内容变高变矮：分栏按它各层高度的中间值算（steady），点选时分栏不变、别的卡不动；占几行仍按实际高度
+      const steady = heights.map((h, i) => h + wxSpare(kids[i]))
+      // 有类象卡的梅花页各卡位置都写在 web.css 里（上两栏、下整行），不分栏、不拉长
+      const wxPage = !!stack.querySelector(':scope > .wx-card')
+      if (isResult(stack) && !wxPage) balance(kids, steady, stack)
+      // 占几行按实际高度（拉长过的按拉长后的高度）
+      kids.forEach((el) => { el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((el.getBoundingClientRect().height + GAP) / ROW))}` })
+      // 有类象卡的结果页不拉长卡片：拉长量会随类象的点选变化，卡片跟着变大小
+      if (isResult(stack) && !stack.querySelector(':scope > .wx-card')) alignBottoms(kids, heights)
     })
+  }
+
+  // 类象卡分栏时按多高算，减去当前这一层的高度（各层都在 .wx-stack 里，只有当前一层占位置）
+  function wxSpare(el) {
+    if (!el.classList.contains('wx-card')) return 0
+    const layers = [...el.querySelectorAll('.wx-stack > .wx-layer, .wx-stack > .wx-full')]
+    if (!layers.length) return 0
+    const cur = layers.find((l) => getComputedStyle(l).position !== 'absolute')
+    // 按最高、最低两层的中间值分栏：哪一层显示，两栏底边差都不超过两层高度差的一半（按最高层算会差出整个高度差）
+    const hs = layers.filter((l) => !l.classList.contains('wx-full')).map((l) => l.offsetHeight)
+    const mid = (Math.max(...hs) + Math.min(...hs)) / 2
+    return mid - (cur ? cur.offsetHeight : 0)
   }
 
   // 结果页（梅花、六壬、小六壬）：两栏底边对齐，较矮一栏的最后一张卡片拉长（同海报的做法）。
@@ -34,25 +52,61 @@
   }
   // 结果页没在 web.css 里指定栏的卡片（结论、时序、反馈等），按先后放进当时较矮的一栏，两栏高度尽量接近。
   // 卡片长高（如三卦卡加了物象）时自动换栏，不用每加一块内容就重排一次（Xik 2026-12-11：右栏只剩三卦卡、被拉长出一大块空白）
-  function balance(kids, heights) {
+  function balance(kids, heights, stack) {
     const colH = [0, 0]
     const free = []
+    const col = []
     kids.forEach((el, i) => {
       if (el.dataset.free) el.style.gridColumn = ''
       if (!el.offsetParent) return
       const fixed = getComputedStyle(el).gridColumnStart
       if (fixed === 'auto' || el.dataset.free) { el.dataset.free = '1'; free.push(i) }
-      else if (fixed === '1' || fixed === '2') colH[Number(fixed) - 1] += heights[i] + GAP
+      else if (fixed === '1' || fixed === '2') { col[i] = Number(fixed) - 1; colH[col[i]] += heights[i] + GAP }
     })
-    // 能换栏的卡片不多（梅花至多三四张），把每种分法都试一遍，取两栏高度差最小的；差不多时靠前的放左栏
-    let best = null
-    for (let mask = 0; mask < 1 << free.length; mask++) {
+    // 能换栏的卡片不多（梅花至多四张），把每种分法都试一遍，取两栏高度差最小的
+    const tryMask = (mask) => {
       const h = colH.slice()
       free.forEach((i, k) => { h[(mask >> k) & 1] += heights[i] + GAP })
+      return h
+    }
+    // 有类象卡时，较矮一栏若有结论或时序卡，差出的高度能分到卡里几段之间（见下面），只按四分之一计；
+    // 没有这两张卡的分法，差多少就是页底空多少，按全数计。取代价最小的
+    const hasWx = !!stack.querySelector(':scope > .wx-card')
+    const cost = (mask) => {
+      const h = tryMask(mask)
       const d = Math.abs(h[0] - h[1])
+      if (!hasWx) return d
+      const shortCol = h[0] < h[1] ? 0 : 1
+      const soft = kids.some((el, i) => kids[i].matches('.verdict-card') && (col[i] === shortCol || (free.includes(i) && ((mask >> free.indexOf(i)) & 1) === shortCol)))
+      return soft ? d / 4 : d
+    }
+    let best = null
+    for (let mask = 0; mask < 1 << free.length; mask++) {
+      const d = cost(mask)
       if (!best || d < best.d - 1) best = { d, mask }
     }
-    if (best) free.forEach((i, k) => { kids[i].style.gridColumn = String(((best.mask >> k) & 1) + 1) })
+    if (!best) return
+    // 同一个结果里沿用上一次的分法，除非新分法明显更平（差 48px 以上）：高度差一两个像素时不来回换栏
+    const key = `${kids.length}:${(stack.querySelector(':scope > .hex-card, :scope > .info-card') || stack).textContent.slice(0, 40)}`
+    const prev = stack.dataset.balKey === key ? Number(stack.dataset.balMask) : -1
+    if (prev >= 0 && prev < 1 << free.length && cost(prev) <= best.d + 48) best = { d: cost(prev), mask: prev }
+    stack.dataset.balKey = key
+    stack.dataset.balMask = String(best.mask)
+    free.forEach((i, k) => { col[i] = (best.mask >> k) & 1; kids[i].style.gridColumn = String(col[i] + 1) })
+    // 有类象卡时，底边对齐也按这份（类象按中间高度算的）高度来拉：拉长量对这一卦固定，点选时不变。
+    // 只拉结论、时序卡（多出的高度分到卡里几段之间）；矮的一栏没有这两张就不拉
+    if (!stack.querySelector(':scope > .wx-card')) return
+    const h = tryMask(best.mask)
+    const shortCol = h[0] < h[1] ? 0 : 1
+    const pick = kids.map((el, i) => i).filter((i) => col[i] === shortCol && kids[i].matches('.verdict-card'))
+    const diff = Math.abs(h[0] - h[1])
+    if (!pick.length || diff < 2) return
+    pick.forEach((i) => {
+      const el = kids[i], extra = diff / pick.length, hh = heights[i] + extra
+      el.dataset.stretch = '1'
+      el.style.minHeight = `${hh}px`
+      el.style.setProperty('--grow', `${extra}px`)
+    })
   }
 
   // 两栏底边对齐：较矮一栏多出的高度平分给这一栏里能拉长的几张卡（每张卡里怎么分见 web.css），

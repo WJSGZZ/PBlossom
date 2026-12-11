@@ -8157,7 +8157,7 @@ module.exports = { byTag, fullTable }
 }
 defs["data/wanxiang.js"] = function (module, exports, require) {
 // 《梅花易数·八卦万物属类》：text 为原文（维基文库《梅花易數/卷一》，通行三卷录入本，revid 13881655，2026-12-11 取用；繁转简，经神秘学会话校订 88 处并按文意重断标点（并列用顿号，分句用分号）），
-// modern 为现代引申（贾双萍体系，经神秘学会话精简到每类两三个词，非原书）。tags 为备注标签下“看哪方面”的小选项及对应属类（第一个为默认），依卷二各占篇，部分为自定。
+// modern 为现代引申（贾双萍体系，经神秘学会话精简到每类两三个词，非原书）。tags 为备注标签下“看哪方面”的小选项（神秘学按卷二各占篇拟定，第一个为默认），每个方面只对应一类：两类的拆成两个方面（性情、场所），“等人”只留人物。
 // 只在网页用（utils/wanxiang.js、utils/features.js 的 SHOW_WUXIANG）。
 module.exports = {
  "trigrams": {
@@ -8896,7 +8896,12 @@ module.exports = {
     {
      "name": "对方",
      "cats": [
-      "人物",
+      "人物"
+     ]
+    },
+    {
+     "name": "性情",
+     "cats": [
       "人事"
      ]
     },
@@ -8995,8 +9000,7 @@ module.exports = {
     {
      "name": "等人",
      "cats": [
-      "人物",
-      "出行"
+      "人物"
      ]
     }
    ]
@@ -9012,7 +9016,12 @@ module.exports = {
     {
      "name": "地点",
      "cats": [
-      "地理",
+      "地理"
+     ]
+    },
+    {
+     "name": "场所",
+     "cats": [
       "屋舍"
      ]
     },

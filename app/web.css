@@ -394,8 +394,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
   /* 梅花结果：四柱、备注在左，三卦在右 */
   .stack:has(> .hex-card) > .r0 { grid-column: 1; }
-  /* 类象要和卦一起看，固定在三卦下面（Xik 2026-12-11）；结论、时序、备注、反馈由 app/layout.js 分到较矮的一栏 */
-  .stack:has(> .hex-card) > .hex-card, .stack:has(> .hex-card) > .wx-card, .stack:has(> .hex-card) > .footnote { grid-column: 2; }
+  .stack:has(> .hex-card) > .hex-card, .stack:has(> .hex-card) > .footnote { grid-column: 2; }
+  /* 梅花（有类象卡，网页，Xik 2026-12-12）：上面两栏——左四柱、三卦，右结论、反馈（反馈是给结论打的“符合/不符”），
+     两组高度相近，且与类象无关；下面类象（紧接三卦）、应期、备注横跨整行，整行宽时原文少折行、卡片矮而匀。
+     不分栏、不拉长：类象跟内容变高变矮，只让它下面的整行卡整体上下移，所有卡片都不变大小 */
+  .stack:has(> .wx-card) > .r0, .stack:has(> .wx-card) > .hex-card { grid-column: 1; }
+  .stack:has(> .wx-card) > .verdict-card:not(.yq-card), .stack:has(> .wx-card) > .r4 { grid-column: 2; }
+  .stack:has(> .wx-card) > .wx-card { grid-column: 1 / -1; order: 1; }
+  .stack:has(> .wx-card) > .yq-card { grid-column: 1 / -1; order: 2; }
+  .stack:has(> .wx-card) > .r3 { grid-column: 1 / -1; order: 3; }
   /* 六壬结果：四柱、课体、问事在左，天地盘、四课、三传在右 */
   .stack:has(> .info-card) > .r0, .stack:has(> .info-card) > .r4, .stack:has(> .info-card) > .r5 { grid-column: 1; }
   .stack:has(> .info-card) > .r1, .stack:has(> .info-card) > .r2, .stack:has(> .info-card) > .r3 { grid-column: 2; }
