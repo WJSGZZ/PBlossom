@@ -1374,6 +1374,12 @@ Page({
       this.enterLiurenForm()
       return
     }
+    // 已经在往昔列表上再点往昔：平滑滚回最上面（Xik 2026-12-11）
+    if (tab === 'history' && this.data.activeTab === 'history' && !this.data.resultMode) {
+      this._historyScrollTop = 0
+      this._scrollHistoryTo(0, true)
+      return
+    }
     const next = {
       activeTab: tab,
       resultMode: false,
@@ -1383,12 +1389,23 @@ Page({
       liurenResult: null,
       xlrResult: null,
     }
-    // 点往昔页签总是从“全部”看起；从一条记录返回（goBack）时保留原来的筛选
-    if (tab === 'history') next.historyScrolled = false
-    if (tab === 'history' && !e.currentTarget.dataset.keepFilter) { next.historyTypeSel = []; next.historyYearSel = []; next.historyAccSel = []; next.historyTagSel = []; next.tagFilterOpen = false; next.filterStyle = 'height:0;' }
-    this.setData(next)
+    // 回到往昔（从别的页签、从结果页返回、在结果页点往昔页签）都接着上次看到的地方，筛选也保留，
+    // 不再每次从最上面、从「全部」看起（Xik 2026-12-11）；要回顶部就在往昔上再点一下往昔
+    if (tab === 'history') next.historyScrolled = (this._historyScrollTop || 0) > 2
+    // 列表渲染出来以后再滚过去（setData 的回调在渲染完成后执行）
+    const top = tab === 'history' ? (this._historyScrollTop || 0) : 0
+    this.setData(next, top ? () => this._scrollHistoryTo(top, false) : undefined)
     if (tab === 'history') this.ensureHistoryLoaded()
     this._scrollToTop()
+  },
+
+  // 往昔列表每次重新出现都是新的滚动区，等它渲染出来再滚到记下的位置
+  _scrollHistoryTo(top, animated) {
+    wx.nextTick(() => {
+      wx.createSelectorQuery().in(this).select('.history-scroll').node((res) => {
+        if (res && res.node) res.node.scrollTo({ top, animated, duration: animated ? 300 : 0 })
+      }).exec()
+    })
   },
 
   // 结果页左上角的返回：回到来的地方
@@ -2565,8 +2582,6 @@ Page({
     const id = Number(e.currentTarget.dataset.id)
     const record = this.data.historyItems.find(r => r.id === id)
     if (!record) return
-    // 往昔页在看结果时被移除，回来时列表从顶部开始，细线也跟着收起
-    if (this.data.historyScrolled) this.setData({ historyScrolled: false })
 
     if (record.type === 'xiaoliuren') {
       const xlrResult = this.recalculateXlrFromStored(record)
@@ -3676,6 +3691,8 @@ Page({
 
   // 往昔列表滚离顶部时页头下沿显出细线；只在状态变化时 setData
   onHistoryScroll(e) {
+    // 记下滚到哪里（不 setData，不触发渲染），回到往昔时接着看
+    this._historyScrollTop = e.detail.scrollTop
     const scrolled = e.detail.scrollTop > 2
     if (scrolled !== !!this.data.historyScrolled) this.setData({ historyScrolled: scrolled })
   },
