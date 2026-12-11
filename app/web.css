@@ -406,7 +406,13 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .page > .stack > [data-stretch] { display: flex; flex-direction: column; }
   .page > .stack > [data-stretch] > :last-child { margin-top: auto; }
   /* 三卦卡被拉长时内容留在上面，不把体用、四令推到卡片底部、中间空出一块 */
+  /* 三卦卡被拉长时内容留在上面，不把体用、四令推下去、中间空出一块（Xik 2026-12-11 截图） */
   .page > .stack > .hex-card[data-stretch] > :last-child { margin-top: 0; }
+  /* 结论卡拉长时，多出的高度分到走势图上下与三段解读之间；物象卡分到各卦之间 */
+  .page > .stack > .verdict-card[data-stretch]:not(.yq-card) > .verdict-plot,
+  .page > .stack > .verdict-card[data-stretch]:not(.yq-card) > .verdict-lines { margin-top: calc(var(--grow, 0px) / 2); }
+  .page > .stack > .verdict-card[data-stretch]:not(.yq-card) > :last-child { margin-top: 0; }
+  .page > .stack > .wx-card[data-stretch] > :last-child { margin-top: 0; }
   /* 时序卡被拉长时，多出的高度平分到图、前三段、本月三处的上方，避免脚注上面空出一大块（Xik 2026-12-11） */
   .page > .stack > .yq-card[data-stretch] > .yq-strip,
   .page > .stack > .yq-card[data-stretch] > .yqb-grid,

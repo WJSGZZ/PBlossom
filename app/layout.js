@@ -10,7 +10,12 @@
       const kids = [...stack.children]
       // 只有瀑布流的页面（行高 4px 的网格）才按高度设置跨行
       if (!wide.matches || getComputedStyle(stack).gridAutoRows !== `${ROW}px`) {
-        kids.forEach((el) => { el.style.gridRowEnd = '' })
+        // 窗口从电脑宽度缩回手机宽度：拉长、分栏都撤掉，恢复卡片本来的高度（以前只撤了跨行，卡片还留着拉长的高度）
+        kids.forEach((el) => {
+          el.style.gridRowEnd = ''
+          if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = ''; el.style.removeProperty('--grow') }
+          if (el.dataset.free) { delete el.dataset.free; el.style.gridColumn = '' }
+        })
         return
       }
       // 先去掉上一轮的拉长，量出每张卡片本来的高度
@@ -50,6 +55,8 @@
     if (best) free.forEach((i, k) => { kids[i].style.gridColumn = String(((best.mask >> k) & 1) + 1) })
   }
 
+  // 两栏底边对齐：较矮一栏多出的高度平分给这一栏里能拉长的几张卡（每张卡里怎么分见 web.css），
+  // 不全堆在一张卡上（Xik 2026-12-11：备注卡被拉出一大块空白）。反馈卡只有一行、备注卡拉长后中间空，除非没得选否则不拉
   function alignBottoms(kids, heights) {
     const cols = new Map()
     kids.forEach((el, i) => {
@@ -64,31 +71,31 @@
     if (cols.size !== 2) return
     const [a, b] = [...cols.values()]
     const short = a.bottom < b.bottom ? a : b
-    const diff = Math.abs(a.bottom - b.bottom)
-    if (diff < 2) return
-    const pick = short.items.slice().reverse().find((i) => !kids[i].querySelector('.acc-seg'))
-    if (pick == null) return
-    const el = kids[pick]
-    const tall = short === a ? b : a
-    const target = tall.bottom
-    const set = (h) => {
+    const target = Math.max(a.bottom, b.bottom)
+    if (target - short.bottom < 2) return
+    const stiff = (i) => kids[i].querySelector('.acc-seg, .note-input')
+    let pick = short.items.filter((i) => !stiff(i))
+    if (!pick.length) pick = short.items.filter((i) => !kids[i].querySelector('.acc-seg')).slice(-1)
+    if (!pick.length) return
+    const extra = {}
+    pick.forEach((i) => { extra[i] = 0 })
+    const set = (i) => {
+      const el = kids[i], h = heights[i] + extra[i]
       el.dataset.stretch = '1'
       el.style.minHeight = `${h}px`
-      // 拉长多出的高度；时序卡把它分到图、前三段、本月三处的上方，不全堆在脚注上面（web.css）
-      el.style.setProperty('--grow', `${Math.max(0, h - heights[pick])}px`)
+      el.style.setProperty('--grow', `${Math.max(0, extra[i])}px`)
       el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + GAP) / ROW))}`
     }
-    const bottomOf = (c) => Math.max(...c.items.map((i) => kids[i].getBoundingClientRect().bottom))
-    // 拉长的不是最后一张时，下面的卡片按 4px 一行落位，底边只能对到 4px 以内：
-    // 先拉到“不超过”另一栏，剩下的零头（0–3px）补给这一栏最后一张卡片
-    let h = heights[pick] + diff
-    set(h)
-    for (let k = 0; k < 3 && bottomOf(short) > target + 0.5; k++) { h -= ROW; set(h) }
-    const last = short.items[short.items.length - 1]
-    const rest = target - bottomOf(short)
-    if (rest > 0.5) {
-      if (last === pick) set(h + rest)
-      else { kids[last].dataset.stretch = '1'; kids[last].style.minHeight = `${heights[last] + rest}px` }
+    const bottomOf = () => Math.max(...short.items.map((i) => kids[i].getBoundingClientRect().bottom))
+    // 先按份平分，再按 4px 一行的网格把零头补齐、超出的退回去
+    const share = (target - short.bottom) / pick.length
+    pick.forEach((i) => { extra[i] = share; set(i) })
+    const last = pick[pick.length - 1]
+    for (let k = 0; k < 6; k++) {
+      const d = target - bottomOf()
+      if (Math.abs(d) <= 0.5) break
+      extra[last] = Math.max(0, extra[last] + (d > 0 ? Math.min(d, ROW) : -ROW))
+      set(last)
     }
   }
 

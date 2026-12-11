@@ -9,6 +9,9 @@ const JS_RULES = [
   // 梅花结论卡与应期卡：小程序关，网页开（miniprogram/utils/features.js）
   ['utils/features.js', 'SHOW_VERDICT: false', 'SHOW_VERDICT: true'],
   ['utils/features.js', 'SHOW_WUXIANG: false', 'SHOW_WUXIANG: true'],
+  // 导出图里内嵌字形没有的字（备注、物象原文）：小程序只能用系统字体，网页有完整宋体，用它，免得同一张图里混进别的字体
+  ['utils/canvas-text.js', 'px serif`', 'px "PBlossomSerif", serif`'],
+  ['utils/result-share.js', "family = 'serif'", `family = '"PBlossomSerif", serif'`],
 ]
 const WXML_RULES = [
   ['>*任取三个正整数，或按当前时间<', '>*闭目静思所念，任取三个正整数，或按当前时间<'],

@@ -2685,23 +2685,11 @@
   margin-top: calc(32 * var(--rpx));
 }
 
-/* ── 物象（只在网页有）：体用、四令下面，细线隔开；类名小字灰，原文墨色，现代引申淡色 ── */
-.wx-block {
-  margin-top: calc(28 * var(--rpx));
-  padding-top: calc(24 * var(--rpx));
-  border-top: calc(1 * var(--rpx)) solid var(--hairline);
-  text-align: left;
-}
-.wx-head {
-  color: var(--subtle);
-  font-size: calc(22 * var(--rpx));
-  letter-spacing: calc(2 * var(--rpx));
-  margin-bottom: calc(16 * var(--rpx));
-}
-.wx-head-row { display: flex; justify-content: space-between; align-items: baseline; }
-.wx-close { color: var(--ink); font-size: calc(24 * var(--rpx)); padding: calc(8 * var(--rpx)) 0 calc(8 * var(--rpx)) calc(24 * var(--rpx)); }
-.wx-group + .wx-group { margin-top: calc(16 * var(--rpx)); }
-/* 一行：卦（只在每卦第一行写）、类名、原文按同一条基线排；现代引申另起一行，与原文左边对齐 */
+/* ── 物象卡（只在网页有）：小标题、“看哪方面”的小胶囊，下面每行卦、类名、原文同一条基线；现代引申淡色另起一行 ── */
+.wx-aspects { display: flex; flex-wrap: wrap; gap: calc(12 * var(--rpx)); margin-top: calc(20 * var(--rpx)); }
+.wx-chip { padding: calc(8 * var(--rpx)) calc(24 * var(--rpx)); font-size: calc(24 * var(--rpx)); }
+.wx-list { margin-top: calc(20 * var(--rpx)); }
+.wx-group + .wx-group { margin-top: calc(16 * var(--rpx)); padding-top: calc(16 * var(--rpx)); border-top: calc(1 * var(--rpx)) solid var(--hairline); }
 .wx-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(14 * var(--rpx)); padding: calc(6 * var(--rpx)) 0; font-size: calc(26 * var(--rpx)); line-height: 1.55; }
 .wx-who { width: calc(112 * var(--rpx)); flex-shrink: 0; display: flex; align-items: baseline; gap: calc(8 * var(--rpx)); }
 .wx-who .tag-key { font-size: calc(22 * var(--rpx)); }
@@ -2709,7 +2697,10 @@
 .wx-cat { color: var(--subtle); font-size: calc(22 * var(--rpx)); width: calc(52 * var(--rpx)); flex-shrink: 0; }
 .wx-text { color: var(--ink); flex: 1; min-width: 0; }
 .wx-modern { color: var(--subtle); font-size: calc(24 * var(--rpx)); flex-basis: 100%; padding-left: calc(192 * var(--rpx)); }
+.wx-full { margin-top: calc(28 * var(--rpx)); padding-top: calc(24 * var(--rpx)); border-top: calc(1 * var(--rpx)) solid var(--hairline); }
+.wx-card > .wx-full:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.wx-head-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: calc(12 * var(--rpx)); }
+.wx-close { color: var(--ink); font-size: calc(24 * var(--rpx)); padding: calc(8 * var(--rpx)) 0 calc(8 * var(--rpx)) calc(24 * var(--rpx)); }
 .wx-full .wx-modern { padding-left: calc(66 * var(--rpx)); }
 .wx-full .wx-row { border-bottom: calc(1 * var(--rpx)) solid var(--hairline); padding: calc(12 * var(--rpx)) 0; }
-.wx-full .wx-row:last-of-type { border-bottom: 0; }
 .wx-src { color: var(--subtle); font-size: calc(20 * var(--rpx)); margin-top: calc(16 * var(--rpx)); }
