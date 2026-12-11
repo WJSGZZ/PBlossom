@@ -14,7 +14,7 @@
         return
       }
       // 先去掉上一轮的拉长，量出每张卡片本来的高度
-      kids.forEach((el) => { if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = '' } })
+      kids.forEach((el) => { if (el.dataset.stretch) { delete el.dataset.stretch; el.style.minHeight = ''; el.style.removeProperty('--grow') } })
       const heights = kids.map((el) => el.getBoundingClientRect().height)
       kids.forEach((el, i) => { el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((heights[i] + GAP) / ROW))}` })
       if (isResult(stack)) alignBottoms(kids, heights)
@@ -50,6 +50,8 @@
     const set = (h) => {
       el.dataset.stretch = '1'
       el.style.minHeight = `${h}px`
+      // 拉长多出的高度；时序卡把它分到图、前三段、本月三处的上方，不全堆在脚注上面（web.css）
+      el.style.setProperty('--grow', `${Math.max(0, h - heights[pick])}px`)
       el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + GAP) / ROW))}`
     }
     const bottomOf = (c) => Math.max(...c.items.map((i) => kids[i].getBoundingClientRect().bottom))

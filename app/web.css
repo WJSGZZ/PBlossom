@@ -395,6 +395,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
      卡片里最后一行（脚注、“已自动保存”）贴到底部 */
   .page > .stack > [data-stretch] { display: flex; flex-direction: column; }
   .page > .stack > [data-stretch] > :last-child { margin-top: auto; }
+  /* 时序卡被拉长时，多出的高度平分到图、前三段、本月三处的上方，避免脚注上面空出一大块（Xik 2026-12-11） */
+  .page > .stack > .yq-card[data-stretch] > .yq-strip,
+  .page > .stack > .yq-card[data-stretch] > .yqb-grid,
+  .page > .stack > .yq-card[data-stretch] > .yqb-today { margin-top: calc(32 * var(--rpx) + var(--grow, 0px) / 3); }
   /* 问事的输入框本来 flex: 1，拉长后会把多出的高度吃掉、提示字跑到中间；这里不让它长 */
   .page > .stack > [data-stretch] .input-wrap { flex: 0 0 auto; }
   /* 时令：左栏是日期、四柱、节气；右栏上面是时间和真太阳时（与左边的大日期同一行、上下居中），下面是月历。
