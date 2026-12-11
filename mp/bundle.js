@@ -92,17 +92,17 @@ function accuracyField(item) {
   return ACCURACY_VALUES.indexOf(v) >= 0 ? { accuracy: v } : {}
 }
 
-// 同一卦再次存入（多半是导入 PBC）时合并可改的信息：本机已有的不动，空着的用新来的补上
+// 同一卦再次存入（多半是导入 PBC）时合并可改的信息：新来的覆盖旧的（见 mergeEditable）
 function noteOf(item) {
   if (!item) return ''
   if (item.type === 'liuren') return item.question || (item.liurenInput && item.liurenInput.question) || ''
   if (item.type === 'xiaoliuren') return (item.xlrInput && item.xlrInput.question) || (item.xlrResult && item.xlrResult.question) || ''
   return item.note || ''
 }
-function withNote(item, val) {
+function withNote(item, val, old) {
   if (item.type === 'liuren') {
     const liurenResult = item.liurenResult ? Object.assign({}, item.liurenResult, { question: val }) : item.liurenResult
-    if (liurenResult && liurenResult.reportText) liurenResult.reportText = swapNoteLine(liurenResult.reportText, '[暂未填写]', `备注：${val}`)
+    if (liurenResult && liurenResult.reportText) liurenResult.reportText = swapNoteLine(liurenResult.reportText, old || '[暂未填写]', `备注：${val}`)
     return Object.assign({}, item, { question: val, liurenInput: Object.assign({}, item.liurenInput, { question: val }), liurenResult })
   }
   if (item.type === 'xiaoliuren') {
@@ -111,14 +111,16 @@ function withNote(item, val) {
   }
   return Object.assign({}, item, { note: val })
 }
+// 新来的为准（Xik 2026-12-12）：同一卦（开始时间到秒、数字、设置都相同）再次存入时，新的备注、标签、反馈覆盖旧的；
+// 新的那边空着的不去清掉旧的（导入不带备注的 PBC 不会把本机写的备注抹掉）
 function mergeEditable(existing, incoming) {
   let out = existing
   const note = noteOf(incoming)
-  if (note && !noteOf(existing)) out = withNote(out, note)
+  if (note && note !== noteOf(existing)) out = withNote(out, note, noteOf(existing))
   const tags = tagUtils.cleanTags(incoming.tags)
-  if (tags.length && !tagUtils.cleanTags(existing.tags).length) out = Object.assign({}, out, { tags })
+  if (tags.length) out = Object.assign({}, out, { tags })
   const acc = accuracyField(incoming).accuracy
-  if (acc && !accuracyField(existing).accuracy) out = Object.assign({}, out, { accuracy: acc })
+  if (acc) out = Object.assign({}, out, { accuracy: acc })
   return out
 }
 
@@ -2440,7 +2442,7 @@ Page({
       : null
 
     if (existingItem) {
-      // 已有同一卦：本机那条为准，只把它空着的备注、标签、反馈用导入的补上；两边都填了且不同时留本机的
+      // 已有同一卦：新来的备注、标签、反馈覆盖旧的；新来的空着的项保留旧的
       const merged = mergeEditable(existingItem, historyItem)
       if (merged !== existingItem) baseItems.splice(baseItems.indexOf(existingItem), 1, merged)
       if (historyItem.type === 'liuren' && historyItem.liurenResult) {
