@@ -2692,8 +2692,9 @@
 .wx-off, .wx-hide { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; }
 .wx-hint { color: var(--subtle); font-size: calc(24 * var(--rpx)); line-height: 1.6; padding: calc(8 * var(--rpx)) 0; }
 .wx-dash { color: var(--hairline); }
-.wx-aspects { display: flex; flex-wrap: wrap; gap: calc(12 * var(--rpx)); margin-bottom: calc(20 * var(--rpx)); }
-.wx-chip { padding: calc(8 * var(--rpx)) calc(24 * var(--rpx)); font-size: calc(24 * var(--rpx)); }
+/* 看哪方面：一排等分，最多 6 个也放得下一行（手机上原来折成两行、第二行只剩一个）；选项少时不拉得过宽 */
+.wx-aspects { display: flex; gap: calc(10 * var(--rpx)); margin-bottom: calc(20 * var(--rpx)); }
+.wx-chip { flex: 1 1 0; min-width: 0; max-width: calc(132 * var(--rpx)); padding: calc(8 * var(--rpx)) 0; font-size: calc(24 * var(--rpx)); text-align: center; white-space: nowrap; }
 .wx-group + .wx-group { margin-top: calc(16 * var(--rpx)); padding-top: calc(16 * var(--rpx)); border-top: calc(1 * var(--rpx)) solid var(--hairline); }
 .wx-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(14 * var(--rpx)); padding: calc(6 * var(--rpx)) 0; font-size: calc(26 * var(--rpx)); line-height: 1.55; }
 .wx-who { width: calc(112 * var(--rpx)); flex-shrink: 0; display: flex; align-items: baseline; gap: calc(8 * var(--rpx)); }
