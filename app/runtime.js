@@ -376,12 +376,7 @@
       if (!navigator.geolocation) { fail(opts, { errMsg: 'unsupported' }); return }
       navigator.geolocation.getCurrentPosition(
         (p) => ok(opts, { latitude: p.coords.latitude, longitude: p.coords.longitude }),
-        (err) => {
-          fail(opts, { errMsg: err.message })
-          // 小程序那边只说“获取失败”；网页按原因换成一句短话（替换掉刚弹的那句）。顶部通知只写结论，不写操作步骤（Xik 2026-12-11）
-          const why = err.code === 1 ? '没有定位权限' : err.code === 2 ? '定位不可用' : '定位超时'
-          toast(why)
-        },
+        (err) => fail(opts, { errMsg: err.message }),  // 小程序那边弹「定位失败」，网页同一句，不分原因
         { timeout: 10000, maximumAge: 600000 })
     },
     base64ToArrayBuffer(b64) {
@@ -598,7 +593,7 @@
       }
       const added = page.data.historyItems.length - before
       if (added > 0) page.switchTab({ currentTarget: { dataset: { tab: 'history' } } })
-      toast(added ? `已导入 ${added} 条` : '格式无法识别')
+      toast(added ? `已导入 ${added} 条` : '无法识别')
     }
     function pickFiles() {
       const input = document.createElement('input')
@@ -655,7 +650,7 @@
     }
     function exportAllRecords() {
       const records = page.data.historyItems || []
-      if (!records.length) { toast('暂无'); return }
+      if (!records.length) { toast('暂无记录'); return }
       const enc = new TextEncoder()
       const used = new Map()
       const files = []
@@ -669,7 +664,7 @@
         if (n > 1) name = name.replace(/\.txt$/, ` (${n}).txt`)
         files.push({ name, data: enc.encode(text) })
       }
-      if (!files.length) { toast('暂无'); return }
+      if (!files.length) { toast('暂无记录'); return }
       saveFile(makeZip(files), `PBlossom 往昔 ${today()}.zip`)
       toast(`已导出 ${files.length} 条`)
     }
