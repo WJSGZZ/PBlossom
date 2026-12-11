@@ -290,10 +290,10 @@ function buildFaqBlocks(answer) {
       let j = i + 1
       while (j < lines.length && !isRule(lines[j])) j++
       if (j < lines.length) {
-        // 框里是一条 PBC（「什么是 PBC？」的示例）时，标题和按钮写 PBC，不写提示词
+        // 框里是一条 PBC（「什么是 PBC？」的示例）时，标题写 PBC，不写提示词；按钮都只写「复制」（Xik 2026-12-11）
         const text = lines.slice(i + 1, j).join('\n')
         const pbc = /^PB1[0-9A-Z-]+$/.test(text)
-        blocks.push({ kind: 'prompt', text, copied: false, eyebrow: pbc ? 'PBC · 示例' : '提示词 · PROMPT', copyLabel: pbc ? '复制 PBC' : '复制提示词' })
+        blocks.push({ kind: 'prompt', text, copied: false, eyebrow: pbc ? 'PBC · 示例' : '提示词 · PROMPT' })
         i = j
         continue
       }
