@@ -2382,11 +2382,14 @@ Page({
     }
   },
 
+  // 存回往昔时，把这一版读不懂的旧记录原样带上：更新只能新增读法，不能因为算不出来就把用户的记录丢掉（Xik 2026-12-11）。
+  // 以后的版本修好了读法，这些记录会重新出现在列表里
   persistSerializedHistory(serializedItems) {
+    if (!this._unreadableHistory) this.readStoredHistoryItems()
     wx.setStorageSync(STORAGE_KEY, {
       version: HISTORY_STORAGE_VERSION,
       updatedAt: Date.now(),
-      items: serializedItems.filter(Boolean),
+      items: serializedItems.filter(Boolean).concat(this._unreadableHistory || []),
     })
   },
 
@@ -2406,7 +2409,13 @@ Page({
   readStoredHistoryItems(options = {}) {
     const divUtils = loadDivinationUtils()
     const payload = this.getStoredHistoryPayload()
-    const historyItems = this.sortHistoryItems(payload.items.map((item, index) => this.normalizeStoredHistoryItem(item, divUtils, index)).filter(Boolean))
+    const unreadable = []
+    const historyItems = this.sortHistoryItems(payload.items.map((item, index) => {
+      const record = this.normalizeStoredHistoryItem(item, divUtils, index)
+      if (!record && item && typeof item === 'object') unreadable.push(item)
+      return record
+    }).filter(Boolean))
+    this._unreadableHistory = unreadable
     if (payload.needsMigration || options.persistClean) {
       this.backupLegacyHistory(payload.raw)
       this.persistSerializedHistory(historyItems.map(item => this.serializeHistoryItem(item)))

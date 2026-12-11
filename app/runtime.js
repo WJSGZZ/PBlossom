@@ -774,6 +774,8 @@
     document.addEventListener('dblclick', (e) => {
       if (matchMedia('(pointer: coarse)').matches) e.preventDefault()
     })
+    // 往昔只存在本机浏览器里：申请持久存储，浏览器清理空间或长时间没打开时不自动删掉（Safari、Chrome 都支持；不弹窗，拿不到也照常用）
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
     // 手机上弹出输入法时，有的浏览器（iOS Chrome）把可见高度缩短，按高度算的整页缩放跟着变小、底栏顶到键盘上面（Xik 2026-12-11）。
     // 输入框获得焦点时把高度冻结在键盘弹出前的值，并藏起底栏；离开输入框再恢复
     const root = document.documentElement
