@@ -164,7 +164,7 @@ const seasonShare = require('../../utils/season-share.js')
 const resultShare = require('../../utils/result-share.js')
 const yqPlot = require('../../utils/yq-plot.js')
 const canvasText = require('../../utils/canvas-text.js')
-const { hexToRgb, ambientGlows } = require('../../utils/ambient.js')
+const { hexToRgb, ambientGlows, glintPalette } = require('../../utils/ambient.js')
 const WEEK_DAYS = ['日', '一', '二', '三', '四', '五', '六']
 
 const EMPTY_CALENDAR_INFO = { solarDate: '', week: '', lunar: '', gzYear: '', gzMonth: '', gzDay: '' }
@@ -1484,13 +1484,13 @@ Page({
         if (this._aiGlint !== state) return
         // 切页、节气条动画时让出这一帧（同背景柔光）；时间照走，恢复时光在该在的位置
         if (!this.data.motionBusy) {
-          const option = accentOption(this.data.accentId)
-          const color = this.data.isDark ? option.dark : option.light
-          const rgb = hexToRgb(color).join(',')
+          // 调色板随主题色、深浅变；只在变了时重算
+          const key = this.data.accentId + (this.data.isDark ? ':d' : ':l')
+          if (state.key !== key) { state.key = key; state.palette = glintPalette(accentOption(this.data.accentId), this.data.isDark) }
           ctx.setTransform(1, 0, 0, 1, 0, 0)
           ctx.clearRect(0, 0, node.width, node.height)
           ctx.scale(dpr, dpr)
-          aiGlint.drawFrame(ctx, box, Date.now() - start, rgb, this.data.isDark || this.data.accentId !== 'ink')
+          aiGlint.drawFrame(ctx, box, Date.now() - start, state.palette)
         }
         if (!reduce) state.frame = raf(tick)
       }
@@ -5249,7 +5249,8 @@ module.exports = AI_PROMPTS
 
 }
 defs["utils/ai-glint.js"] = function (module, exports, require) {
-// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈主题色的线，亮度沿线渐变，最亮处逆时针匀速绕行；
+// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈彩色的线（仿 Apple Intelligence：颜色整圈连续、不规则地流动，
+// 一层清晰的芯外面套几层虚光），颜色取背景游光那组色相（随主题色变）；深、浅两段亮处逆时针匀速绕行；
 // 下边缘在光经过时起伏成几条正弦叠出来的不规则波浪，光走过后慢慢平复；波浪本身也在慢慢变形。
 // 只算路径、只画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 //
@@ -5257,12 +5258,13 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 // - 每帧把整条路径按约 1px 一点采样（上边→左半圆→波浪下边→右半圆→上边，屏幕上看是逆时针）；
 // - 光的位置按“走过的路程”算，不按角度：转角处不会忽快忽慢；下边缘走得慢一点（SLOW_BOTTOM），让波浪看得清；
 // - 整圈都画，亮度从光头往后渐淡，看得出往哪边走；
-// - 晕用两层更宽、更淡的线叠出来，不用 shadowBlur（小程序里每段都开阴影太费）。
+// - 晕用三层更宽、更淡的线叠出来，不用 shadowBlur（小程序里每段都开阴影太费）。
 
 const PERIOD = 5600 // 走一圈的毫秒数
 const SLOW_BOTTOM = 0.7 // 下边缘上的速度（相对其余部分）
 const WAVE = 0.14 // 波浪振幅占按钮高的比例
-const FLOOR = 0.32 // 整圈最淡处的亮度
+const FLOOR = 0.42 // 整圈最淡处的亮度
+const FLOW_PERIOD = 7.5 // 色带整体流一圈的秒数（和光头的速度错开，看着不机械）
 // 几道亮处：at 是在整圈上的位置（比例），amp 是亮度，tail 是身后淡下去的长短
 // Xik 2026-12-12：改成深、浅两段渐变（原来三道），最淡处也不能太淡（FLOOR 0.1 → 0.32）
 const LOBES = [{ at: 0, amp: 1, tail: 0.26 }, { at: 0.47, amp: 0.6, tail: 0.22 }]
@@ -5316,18 +5318,32 @@ function timeline(pts) {
   return at
 }
 
-// 画一帧。box：按钮在画布里的位置与大小；rgb：主题色 "r,g,b"；glow：要不要外晕
-// 整圈都画（Xik：线要从头到尾、有渐变），亮度沿路程渐变，有几道亮处（LOBES）；
-// 每道光头处柔和地亮起，不出现一刀切的断口。亮的地方线也稍粗一点。
-// 每 2 个采样点并成一笔画（一圈约一百四十笔；4 点一笔时光头处亮度一截一截地跳，实测），小程序里每帧也画得动
-function drawFrame(ctx, box, now, rgb, glow) {
+// 整圈每一处的颜色：调色板沿整圈首尾相接排开，并且整体逆时针流动；
+// 再叠两条慢慢漂移的正弦去拉伸、挤压色带，分界点就不规则地前后游动，像液体（Apple Intelligence 的那种流动感）
+function colorAt(palette, x, time) {
+  const tau = time / 1000
+  let f = x + tau / FLOW_PERIOD + 0.07 * Math.sin(2 * Math.PI * 2 * x + 0.8 * tau) + 0.045 * Math.sin(2 * Math.PI * 3 * x - 1.3 * tau + 1.7)
+  f = ((f % 1) + 1) % 1
+  const n = palette.length
+  const pos = f * n
+  const a = palette[Math.floor(pos) % n]
+  const b = palette[(Math.floor(pos) + 1) % n]
+  const t = smooth(0, 1, pos - Math.floor(pos))
+  return [0, 1, 2].map((c) => Math.round(a[c] + (b[c] - a[c]) * t))
+}
+
+// 画一帧。box：按钮在画布里的位置与大小；palette：几种 [r,g,b]（见 ambient.glintPalette）
+// 整圈都画（Xik：线要从头到尾、有渐变），颜色整圈连续流动；亮度有深、浅两段在绕（LOBES），最淡处也不太淡。
+// 光一层芯加三层越来越宽、越来越淡的晕（Apple 的做法是一层清晰的芯外面套几层越来越虚的光）；
+// 不用 shadowBlur / filter：小程序画布不一定支持，而且每段都开太费。
+// 每 2 个采样点并成一笔画（4 点一笔时亮度一截一截地跳，实测）
+function drawFrame(ctx, box, now, palette) {
   const pts = samplePath(box.x, box.y, box.w, box.h, now)
   const at = timeline(pts)
   const total = at[at.length - 1]
   const head = ((now % PERIOD) / PERIOD) * total
   const n = pts.length - 1
-  // 几道亮处一起绕（Xik：渐变不必从头亮到尾，可以渐变几次）：每道各有自己的光头，身后渐渐淡下去；
-  // 一深一浅两段，间距略不对半，看着不机械。某点的亮度取几道里最亮的那一份
+  // 深、浅两段亮处一起绕：各有自己的光头，身后渐渐淡下去；某点取两段里亮的那一份
   const lobeAt = (k) => { // 返回 [亮度 0~1, 波浪强度 0~1]
     let lit = 0
     let ripple = 0
@@ -5340,26 +5356,26 @@ function drawFrame(ctx, box, now, rgb, glow) {
     }
     return [lit, ripple]
   }
-  const level = (k) => FLOOR + (1 - FLOOR) * lobeAt(k)[0]
-  // 波浪跟着光走（Xik：经过下边缘时才变成曲线）：光头刚走过的地方起伏最大，往后慢慢平复，
-  // 光头前面只留一点点余波；像水面被划过后的涟漪
+  // 波浪跟着光走（Xik：经过下边缘时才变成曲线）：光头刚走过的地方起伏最大，往后慢慢平复
   for (let k = 0; k <= n; k++) {
     const p = pts[k]
-    if (!p.bottom) continue
-    p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * lobeAt(k)[1])
+    if (p.bottom) p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * lobeAt(k)[1])
   }
   const strokes = []
   for (let k = 0; k < n; k += 2) {
     const end = Math.min(n, k + 2)
-    const a = level(Math.min(n - 1, k + 1))
-    strokes.push([k, end, a])
+    const mid = Math.min(n - 1, k + 1)
+    const a = FLOOR + (1 - FLOOR) * lobeAt(mid)[0]
+    // 颜色按“沿行进方向的位置”取，所以色带随光一起逆时针流
+    const rgb = colorAt(palette, at[mid] / total, now).join(',')
+    strokes.push([k, end, a, rgb])
   }
   // 平头：相邻两笔首尾正好接上，不重叠（圆头会在接缝处叠出一串深色小点，实测）
   ctx.lineCap = 'butt'
   ctx.lineJoin = 'round'
-  const base = Math.max(1, box.h * 0.036)
+  const core = Math.max(1, box.h * 0.04)
   const pass = (width, alpha, grow) => {
-    for (const [k, end, a] of strokes) {
+    for (const [k, end, a, rgb] of strokes) {
       ctx.lineWidth = width * (grow ? 0.75 + 0.5 * a : 1)
       ctx.strokeStyle = `rgba(${rgb},${Math.min(1, a * alpha).toFixed(3)})`
       ctx.beginPath()
@@ -5368,11 +5384,13 @@ function drawFrame(ctx, box, now, rgb, glow) {
       ctx.stroke()
     }
   }
-  if (glow) { pass(box.h * 0.2, 0.07, false); pass(box.h * 0.1, 0.16, false) }
-  pass(base, 0.95, true)
+  pass(box.h * 0.44, 0.045, false)
+  pass(box.h * 0.26, 0.09, false)
+  pass(box.h * 0.13, 0.2, true)
+  pass(core, 1, true)
 }
 
-module.exports = { PERIOD, samplePath, timeline, waveOffset, drawFrame }
+module.exports = { PERIOD, samplePath, timeline, waveOffset, colorAt, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
@@ -10163,7 +10181,23 @@ function ambientGlows(accent, isDark) {
   return tints.map(rgb => `rgba(${rgb.join(',')},${alpha})`)
 }
 
-module.exports = { hexToRgb, rgbToHsv, hsvToRgb, ambientGlows }
+// 「Ask AI」按钮流光的颜色（Xik 2026-12-12，仿 Apple Intelligence 那种整圈连续流动的彩光）：
+// 和背景游光同一组色相，只是浓得多，细线上才看得见；浅色底上压暗一点，深色底上提亮
+function glintPalette(accent, isDark) {
+  let hues
+  let sat
+  if (accent.id === 'ink') {
+    hues = [0.58, 0.09, 0.75, 0.50, 0.85]
+    sat = 0.62
+  } else {
+    const [h, s] = rgbToHsv(hexToRgb(accent.light))
+    hues = [0, -0.07, 0.07, -0.13, 0.13].map(d => ((h + d) % 1 + 1) % 1)
+    sat = Math.min(0.8, Math.max(0.5, s))
+  }
+  return hues.map(h => hsvToRgb(h, sat, isDark ? 1 : 0.86))
+}
+
+module.exports = { hexToRgb, rgbToHsv, hsvToRgb, ambientGlows, glintPalette }
 
 }
 defs["utils/liuren.js"] = function (module, exports, require) {
