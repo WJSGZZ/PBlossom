@@ -2362,10 +2362,12 @@
   pointer-events: auto;
 }
 
-/* 「AI 参详」：结果页最上面、两枚圆按钮中间的长按钮，同样的玻璃底，图标加字，表示这是主要的下一步（Xik 2026-12-12） */
+.result-bar-right { display: flex; align-items: center; gap: calc(16 * var(--rpx)); }
+
+/* 「Ask AI」：结果页最上面、紧挨「…」左边的长按钮，同样的玻璃底，图标加字，表示这是主要的下一步（Xik 2026-12-12） */
 .ai-pill {
   height: calc(64 * var(--rpx));
-  padding: 0 calc(30 * var(--rpx)) 0 calc(24 * var(--rpx));
+  padding: 0 calc(26 * var(--rpx)) 0 calc(24 * var(--rpx));
   border-radius: calc(999 * var(--rpx));
   display: flex;
   align-items: center;
@@ -2377,8 +2379,9 @@
   box-shadow: 0 calc(28 * var(--rpx)) calc(72 * var(--rpx)) var(--lg-lift), 0 calc(6 * var(--rpx)) calc(20 * var(--rpx)) var(--lg-drop);
   transition: transform var(--t-release) var(--pop), opacity 0.3s var(--fade);
 }
-.ai-pill .icon { width: calc(32 * var(--rpx)); height: calc(32 * var(--rpx)); background: var(--ink); transition: background-color 0.2s var(--fade); }
-.ai-pill-text { font-size: calc(26 * var(--rpx)); line-height: calc(64 * var(--rpx)); color: var(--ink); white-space: nowrap; position: relative; top: calc(-2 * var(--rpx)); } /* 这套字体字身偏低，上提约 1px 才看着居中 */
+/* 气泡图标下面带个小尾巴：整枚居中时气泡本身偏高，下移 calc(3 * var(--rpx)) 让气泡和字对齐，尾巴像下伸笔画一样垂在下面（实测） */
+.ai-pill .icon { width: calc(32 * var(--rpx)); height: calc(32 * var(--rpx)); background: var(--ink); transition: background-color 0.2s var(--fade); position: relative; top: calc(3 * var(--rpx)); }
+.ai-pill-text { font-size: calc(26 * var(--rpx)); line-height: calc(64 * var(--rpx)); color: var(--ink); white-space: nowrap; }
 
 /* ── 底部悬浮页签栏 ── */
 
