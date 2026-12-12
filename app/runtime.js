@@ -497,7 +497,8 @@
       const params = page.getShareLinkParams()
       // 扫码进来的多带一个 src=qr，统计里和点链接进来的分开记
       const query = String(new URLSearchParams(params.pbc ? { pbc: params.pbc, src: 'qr' } : params))
-      const qr = window.qrcode(0, 'M')
+      // 纠错取 L：码点少一圈、每格更大，缩小后也扫得出；海报是屏幕图，不怕污损
+      const qr = window.qrcode(0, 'L')
       qr.addData(PUBLIC_URL + (query ? '?' + query : ''), 'Byte')
       qr.make()
       const n = qr.getModuleCount(), cell = 8, quiet = 0

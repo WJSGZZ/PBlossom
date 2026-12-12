@@ -3453,7 +3453,7 @@ Page({
           if (model) {
             // 网页另给自己的码（扫了直接打开这一卦的网页链接）；小程序照旧用小程序码
             const own = this._ownShareCode && this._ownShareCode(model)
-            if (own) model.shareCode = own
+            if (own) { model.qr = own; model.shareCode = null }
             else {
               const image = await shareCode.loadCode(canvas, this._shareCodePath || '/assets/miniprogram-code.jpg')
               model.shareCode = shareCode.prepareCode(image, model.dark)
@@ -4075,7 +4075,24 @@ function drawFooter(ctx, width, y, image, dark) {
   return y + HEIGHT
 }
 
-module.exports = { HEIGHT, loadCode, prepareCode, recolorDarkPixels, drawFooter }
+// 网页导出图：直达这一卦的二维码放在右上角（大标题右边的空白），底部只留字样（Xik 2026-12-12）
+const QR = 84 // 与原来底部的小程序码（86）差不多大：60 时缩到一半就扫不出（2026-12-12 实测）
+const QR_H = QR + 6 + 10 // 码 + 间距 + 一行小字
+function drawCorner(ctx, image, right, top, dark) {
+  ctx.save()
+  ctx.drawImage(image, right - QR, top, QR, QR)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = dark ? '#8D8C87' : '#7C7B76'
+  setFont(ctx, 9, 500)
+  fillText(ctx, '扫码看这一卦', right - QR / 2, top + QR + 6)
+  ctx.restore()
+}
+// 底部落款高度：有码 132；没有码（码挪到了右上角）只留字样，字下面留出与左右边距相当的空
+const BARE = 36
+const footHeight = (image) => (image ? HEIGHT : BARE)
+
+module.exports = { HEIGHT, BARE, QR, QR_H, footHeight, loadCode, prepareCode, recolorDarkPixels, drawFooter, drawCorner }
 
 }
 defs["utils/canvas-text.js"] = function (module, exports, require) {
@@ -8667,7 +8684,7 @@ function measureHeight(model) {
   y += 22 + 2        // 短横线
   y += 30 + 110 + 14 // 四柱（放在一张卡片里，下边留 14）
   if (model.trueSolar) y += 14 + 14  // 真太阳时紧贴在四柱卡片下面
-  y += (model.trueSolar ? 20 : 30) + shareCode.HEIGHT
+  y += (model.trueSolar ? 20 : 30) + shareCode.footHeight(model.shareCode || model.qr)
   return y
 }
 
@@ -8763,7 +8780,8 @@ function drawSeasonCard(ctx, model, frame) {
 
   // 品牌与小程序码同组排列，保持与结果图一致。
   y += model.trueSolar ? 20 : 30
-  shareCode.drawFooter(ctx, WIDTH, y, model.shareCode, model.dark)
+  // 网页的二维码：结果图放右上角，时令图的日期大字占满一行，右上角没有空，码仍放在底部原来小程序码的位置
+  shareCode.drawFooter(ctx, WIDTH, y, model.shareCode || model.qr, model.dark)
   ctx.restore()
 
   return height
@@ -8811,6 +8829,7 @@ class Painter {
   constructor(ctx, dry, model) {
     this.ctx = ctx
     this.shareCode = model.shareCode
+    this.qr = model.qr // 网页的右上角二维码；小程序没有
     this.dark = model.dark
     this.dry = dry
     this.accent = model.accent
@@ -9077,7 +9096,14 @@ function topLine(p, width, label, right, tags = []) {
 // 与时令导出图共用同一组品牌与小程序码落款。
 function signature(p, width, y) {
   if (!p.dry) shareCode.drawFooter(p.ctx, width, y, p.shareCode, p.dark)
-  return y + shareCode.HEIGHT
+  return y + shareCode.footHeight(p.shareCode)
+}
+
+// 右上角二维码（只有网页给 p.qr）：与大标题顶边对齐、贴右边距；返回标题这一块要让出的宽度
+function cornerQr(p, W, top) {
+  if (!p.qr) return 0
+  if (!p.dry) shareCode.drawCorner(p.ctx, p.qr, W - INSET - 6, top, p.dark)
+  return shareCode.QR + 16
 }
 
 // 问事：所问之事一段；没写时淡淡写“暂无”（梅花海报的问事固定占左栏一格，版式不随有没有问事而变）
@@ -9374,7 +9400,8 @@ function drawMeihua(p, m) {
   let y = topLine(p, W, '梅花 · MEIHUA', m.timestamp, m.tags || [])
   y += 16
   const [ben, bian, hu] = m.cards
-  y += hero(p, x, y, w, ben.name, `${bian.title} ${bian.name}　${hu.title} ${hu.name}`)
+  const qrW = cornerQr(p, W, y)
+  y += Math.max(hero(p, x, y, w - qrW, ben.name, `${bian.title} ${bian.name}　${hu.title} ${hu.name}`), qrW ? shareCode.QR_H : 0)
   y += 24
   // 两栏底边对齐：先量出每栏的卡片高度，较矮一栏的最后一张卡片拉长到与另一栏齐平
   const blocks = [[], []]
@@ -9501,7 +9528,8 @@ function drawLiuren(p, m) {
   const bx = INSET, bw = W - INSET * 2
   let y = topLine(p, W, '六壬 · LIUREN', m.stamp, m.tags || [])
   y += 16
-  y += hero(p, x, y, w, m.title, m.subtitle)
+  const qrW = cornerQr(p, W, y)
+  y += Math.max(hero(p, x, y, w - qrW, m.title, m.subtitle), qrW ? shareCode.QR_H : 0)
   y += 24
 
   // 四柱在左，时间在右，中间一条竖线
@@ -9565,9 +9593,11 @@ function drawXiaoliuren(p, m) {
   const pl = m.palace
   let y = topLine(p, W, '小六壬 · XIAOLIUREN', m.stamp, m.tags || [])
   y += 22
+  // 右上角的码与宫名大字同一顶边；码连小字比宫名一行高，有码时这一行跟着加高，下面那行字不会压到码
+  cornerQr(p, W, y)
   // 落宫：大字宫名，下面五行六神，再一句白话（与结果页顶部同序）
   p.text(pl.name, x, y, { size: 64, weight: 700, color: C.ink })
-  y += 80
+  y += p.qr ? Math.max(80, shareCode.QR_H + 6) : 80
   p.text(`${pl.element} · ${pl.god} · ${pl.gist}`, x, y, { size: 15, color: C.subtle, family: SERIF })
   y += 34
   y += p.wrap(pl.plain, x, y, w, { size: 22, lineHeight: 1.4, color: C.ink })
