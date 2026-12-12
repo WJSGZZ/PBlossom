@@ -1,91 +1,27 @@
 {
-  "version": "3.0.0",
+  "version": "3.5",
   "sample": {
     "date": "2026-10-25",
     "time": "14:30",
-    "numbers": [
-      8,
-      1,
-      1
-    ],
+    "numbers": [8, 1, 1],
     "hexagram": "地天泰",
-    "movingLine": 1
+    "movingLine": 1,
+    "liuren": "重审课"
   },
+  "source": "Headless Chrome on the local web build, fresh profile, demo records only (scripts/capture_web_showcase.cjs in the dev repo)",
   "web": {
-    "source": "Chrome browser screenshots",
-    "viewport": {
-      "width": 1470,
-      "height": 746
-    },
-    "files": [
-      "calc",
-      "meihua",
-      "liuren",
-      "history",
-      "calendar",
-      "faq",
-      "dark"
-    ],
-    "captureClip": {
-      "x": 0,
-      "y": 0,
-      "width": 1450,
-      "height": 746
-    },
-    "homeState": {
-      "method": "meihua",
-      "advanced": "collapsed",
-      "time": "live",
-      "digits": [
-        8,
-        1,
-        1
-      ]
-    }
+    "viewport": { "width": 1470, "height": 746, "deviceScaleFactor": 2 },
+    "files": ["calc", "meihua", "liuren", "history", "calendar", "faq", "dark"],
+    "fullLength": ["meihua", "liuren"]
   },
-  "miniprogram": {
-    "source": "WeChat DevTools simulator via miniprogram-automator",
-    "device": "iPhone 15 Pro Max",
-    "imageSize": {
-      "width": 654,
-      "height": 1418
-    },
-    "files": [
-      "calc",
-      "history",
-      "calendar",
-      "faq"
-    ],
-    "frameCrop": "Rounded simulator frame masked outside radius 48px; application pixels unchanged",
-    "homeState": {
-      "method": "meihua",
-      "advanced": "collapsed",
-      "digits": [
-        8,
-        1,
-        1
-      ],
-      "time": "live"
-    }
+  "phone": {
+    "viewport": { "width": 390, "height": 844, "deviceScaleFactor": 3 },
+    "files": ["calc", "meihua", "liuren", "history"],
+    "notes": "meihua and liuren scrolled to the verdict card; history with filter open and search 事业"
   },
   "exports": {
-    "source": "Mini program native canvas export",
-    "files": [
-      "meihua",
-      "liuren",
-      "calendar"
-    ],
-    "footer": {
-      "layout": "centered",
-      "miniProgramCode": "assets/miniprogram-code.jpg",
-      "lightBackground": "multiply",
-      "darkBackground": "transparent with light code strokes"
-    }
+    "source": "Web export (same canvas code as the mini program)",
+    "files": ["meihua", "liuren", "calendar"]
   },
-  "verification": {
-    "capturedOn": "2026-10-25",
-    "webMatchesMiniprogramSource": true,
-    "homeAdvancedVisible": false,
-    "miniprogramShowcaseCount": 4
-  }
+  "capturedOn": "2026-12-12"
 }

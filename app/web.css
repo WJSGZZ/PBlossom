@@ -424,6 +424,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   /* 六壬结果：四柱、课体、问事在左，天地盘、四课、三传在右 */
   .stack:has(> .info-card) > .r0, .stack:has(> .info-card) > .r4, .stack:has(> .info-card) > .r5 { grid-column: 1; }
   .stack:has(> .info-card) > .r1, .stack:has(> .info-card) > .r2, .stack:has(> .info-card) > .r3 { grid-column: 2; }
+  /* 六壬结论、应期卡（网页）不定栏：由 app/layout.js 放进较矮的一栏，免得左栏太长、右栏的天地盘被拉出一大块空白（Xik 2026-12-12 截图时发现） */
+  .stack:has(> .info-card) > .verdict-card { grid-column: auto; }
   /* 小六壬结果：落宫在左，问事、反馈在右 */
   .stack:has(.xlr-meta) > .r0 { grid-column: 1; }
   .stack:has(.xlr-meta) > .r1, .stack:has(.xlr-meta) > .r2 { grid-column: 2; }

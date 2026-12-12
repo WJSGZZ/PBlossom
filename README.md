@@ -7,7 +7,7 @@
 <p align="center"><em>Ancient Wisdom, Modern Elegance</em></p>
 
 <p align="center">
-  <a href="https://github.com/WJSGZZ/PBlossom/releases"><img src="https://img.shields.io/badge/Version-3.3.2-8A2BE2?style=flat-square" alt="Version 3.3.2"/></a>
+  <a href="https://github.com/WJSGZZ/PBlossom/releases"><img src="https://img.shields.io/badge/Version-3.5-8A2BE2?style=flat-square" alt="Version 3.5"/></a>
   <img src="https://img.shields.io/badge/Platform-Web%20%7C%20Mini%20Program-7C9CAE?style=flat-square" alt="Platform Web and Mini Program"/>
   <a href="https://wjsgzz.github.io/PBlossom/"><img src="https://img.shields.io/badge/Web-打开网页版-DA7756?style=flat-square&logo=googlechrome&logoColor=white" alt="Web"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-228B22?style=flat-square&logo=github&logoColor=white" alt="License"/></a>
@@ -16,8 +16,8 @@
 ---
 
 <p>
-PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探索工具：梅花易数起卦、大六壬排盘、干支时令查询。
-排出的结果可以一键复制，交给 AI 解读，让普通用户也能零门槛接触千年智慧。
+PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探索工具：梅花易数起卦、小六壬、大六壬排盘、干支时令查询。
+网页版还会按公开的规则给出结论和应期；排出的结果可以一键复制，或存成一行卦码（PBC）分享，交给 AI 解读，让普通用户也能零门槛接触千年智慧。
 </p>
 
 <p align="center">
@@ -36,14 +36,19 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 - **小程序**：微信搜索 **PBlossom**
 - **AI / Agent**：[通过参数链接计算](#ai-与-agent-调用)，获取 JSON 排盘结果。
 
-网页版与小程序是同一套代码：排盘算法、界面和导出图片都与小程序一致。记录只保存在你自己的浏览器里，不会上传。
+网页版与小程序是同一套代码：排盘算法、界面和导出图片都与小程序一致；结论、应期和梅花物象只在网页版显示。记录只保存在你自己的浏览器里，不会上传。
 
 ## 功能简介
-- **启新** (Begin)：梅花易数起卦，自动推演本卦、变卦、互卦，以及它们与年月日时干支的生克关系。默认按当前时间起卦，也可在高级设置中指定日期和时间，复现历史卦例。
-- **六壬** (Liuren)：大六壬排盘，支持真太阳时校正，给出天地盘、四课、三传与课体。
-- **往昔** (History)：梅花与六壬的记录统一保存、筛选，手机上长按、电脑上右键点按可删除；网页版可从文件导入卦例，电脑上也能直接把 .txt 拖进网页。
+- **启新** (Begin)：三种方法任选，默认按当前时间，也可在高级设置中指定日期和时间，复现历史卦例。
+  - **梅花**：三个数起卦，推演本卦、变卦、互卦，以及它们与年月日时干支的生克关系。
+  - **小六壬**：按时间或三个数落宫。
+  - **六壬**（Beta）：大六壬排盘，支持真太阳时校正，给出天地盘、四课、三传与课体。
+- **结论与应期**（网页版）：梅花和六壬各给一个 0–5 分的结论，画出现状、过程、结果三段走势，并列出较可能见分晓的几个时段；六壬另看快慢、已过未过、新旧，梅花另有八卦物象。算法写在常见问题里，仅供参考。
+- **标签与反馈**：每一卦可以选一个标签（感情、事业、钱财、健康、学业、出行、寻物）、写一句备注，事后再记下“符合 / 部分 / 不符”。
+- **往昔** (History)：梅花、小六壬、六壬的记录统一保存；可按方法、年份、反馈、标签筛选，也能搜索备注、卦名和标签。手机上长按、电脑上右键点按可删除。
+- **卦码 PBC**：一卦对应一行以 `PB1` 开头的字母和数字，含问事、标签和反馈。复制给别人，对方在往昔里“从剪贴板导入”就能看到同一卦；全部记录也能一次复制或导出成 .txt，电脑上可以直接把 .txt 拖进网页导入。
 - **时令** (Seasons)：任选日期时间，查看四柱干支、藏干、节气与月历，支持真太阳时。
-- **常见问题** (FAQ)：使用说明、AI 解读提示词，以及主题色、五行标记等外观设置；网页版还能选择深色模式（跟随系统 / 浅色 / 深色）。
+- **常见问题** (FAQ)：使用说明、AI 解读提示词、算法说明，以及主题色、五行标记、深色模式（跟随系统 / 浅色 / 深色）等外观设置。
 - **导出与分享**：结果和时令都能导出为图片；网页版还可以复制一条链接，对方打开就能看到同一卦。
 
 ## AI 与 Agent 调用
@@ -69,16 +74,18 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 [完整说明 → 参数规则、时区处理与连续调用](compute.md)
 
 ## 界面展示
-### 网页版
-电脑上使用侧边导航与双栏排版，手机浏览器中使用底部导航。梅花示例统一使用 **8、1、1**：地天泰，初爻动；启新输入、排盘结果和导出图相互对应。
+示例统一使用 2026-10-25 14:30：梅花取 **8、1、1**（地天泰，初爻动），六壬取同一时刻（重审课）；往昔里是几条演示记录。
+
+### 电脑
+侧边导航，双栏排版。
 
 <div align="center">
   <img width="1280" src="pictures/web/calc.jpg" alt="启新：输入 8、1、1，高级设置收起"/>
   <p><strong>启新</strong></p>
 <table>
   <tr>
-    <td align="center"><img src="pictures/web/meihua.jpg" width="420" alt="梅花结果：地天泰，初爻动"/></td>
-    <td align="center"><img src="pictures/web/liuren.jpg" width="420" alt="六壬结果"/></td>
+    <td align="center" valign="top"><img src="pictures/web/meihua.jpg" width="420" alt="梅花结果：地天泰，含结论、应期与物象"/></td>
+    <td align="center" valign="top"><img src="pictures/web/liuren.jpg" width="420" alt="六壬结果：重审课，含结论与应期"/></td>
   </tr>
   <tr>
     <td align="center"><strong>梅花结果</strong></td>
@@ -103,8 +110,28 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 </table>
 </div>
 
+### 手机
+底部导航，排版与小程序一致。
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="pictures/phone/calc.jpg" width="190" alt="手机启新"/></td>
+    <td align="center" valign="top"><img src="pictures/phone/meihua.jpg" width="190" alt="手机梅花结论与应期"/></td>
+    <td align="center" valign="top"><img src="pictures/phone/liuren.jpg" width="190" alt="手机六壬结论"/></td>
+    <td align="center" valign="top"><img src="pictures/phone/history.jpg" width="190" alt="手机往昔：筛选与搜索"/></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>启新</strong></td>
+    <td align="center"><strong>梅花结论</strong></td>
+    <td align="center"><strong>六壬结论</strong></td>
+    <td align="center"><strong>往昔搜索</strong></td>
+  </tr>
+</table>
+</div>
+
 ### 导出图片
-结果和时令都能一键导出成图片，直接发给朋友或交给 AI 解读；备注、问事也会一起排进图里，底部附小程序码。
+结果和时令都能一键导出成图片，直接发给朋友或交给 AI 解读；备注、标签也会一起排进图里，底部附小程序码。
 
 <div align="center">
 <table>
@@ -121,26 +148,6 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 </table>
 </div>
 
-### 小程序
-以下截自当前微信开发者工具模拟器，首页使用同一组数字，高级设置保持收起。
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center" valign="top"><img src="pictures/miniprogram/calc.png" width="180" alt="小程序启新"/></td>
-    <td align="center" valign="top"><img src="pictures/miniprogram/history.png" width="180" alt="小程序往昔"/></td>
-    <td align="center" valign="top"><img src="pictures/miniprogram/calendar.png" width="180" alt="小程序时令"/></td>
-    <td align="center" valign="top"><img src="pictures/miniprogram/faq.png" width="180" alt="小程序常见问题"/></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>启新</strong></td>
-    <td align="center"><strong>往昔</strong></td>
-    <td align="center"><strong>时令</strong></td>
-    <td align="center"><strong>常见问题</strong></td>
-  </tr>
-</table>
-</div>
-
 ## 本地运行与开发
 网页版是纯静态网页，不需要服务器端程序。在仓库目录里起一个静态服务器即可：
 
@@ -151,7 +158,7 @@ python3 -m http.server 8000
 然后打开 http://localhost:8000 。
 
 目录说明：
-- `mp/`：由小程序生成的页面逻辑、界面模板和样式，不要手改；小程序更新后运行 `node scripts/sync-miniprogram.mjs <小程序目录>` 重新生成。
+- `mp/`：由小程序生成的页面逻辑、界面模板和样式，不要手改；小程序更新后运行 `node scripts/sync-miniprogram.mjs <小程序目录>` 重新生成。网页与小程序不同的几处用词和开关写在 `scripts/web-wording.mjs`，网页版本号也在这里。
 - 访问统计用 [GoatCounter](https://www.goatcounter.com)（`app/stats.js`）：只报打开的是首页还是哪类分享链接、来源网站和屏幕宽度，不用 Cookie，不报问事等任何记录内容；站点代码为空时完全不加载。
 - 网页引用的文件都带按内容算的版本号（`?v=…`），同步时自动更新；只改了 `app/` 里的文件时，提交前运行一次 `node scripts/stamp-assets.mjs`，否则浏览器可能继续用旧缓存。
 - `app/`：网页专有的部分，包括微信接口的浏览器实现、电脑版侧边栏与两栏排版、液态玻璃效果。

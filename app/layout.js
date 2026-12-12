@@ -127,8 +127,8 @@
     const short = a.bottom < b.bottom ? a : b
     const target = Math.max(a.bottom, b.bottom)
     if (target - short.bottom < 2) return
-    // 三卦卡、类象卡内容固定，拉长只会在下面空一块；反馈、备注同理
-    const stiff = (i) => kids[i].classList.contains('hex-card') || kids[i].classList.contains('wx-card') || kids[i].querySelector('.acc-seg, .note-input')
+    // 三卦卡、类象卡内容固定，拉长只会在下面空一块；反馈、备注，六壬的天地盘、四课、三传同理
+    const stiff = (i) => kids[i].classList.contains('hex-card') || kids[i].classList.contains('wx-card') || kids[i].querySelector('.acc-seg, .note-input, .plate, .lessons, .trans-row')
     // 只拉长能把空白均匀分开的卡（结论、时序）；矮的一栏里没有这种卡，就让两栏底边差一点，不在卡片里留一块空白
     const pick = short.items.filter((i) => !stiff(i))
     if (!pick.length) return
