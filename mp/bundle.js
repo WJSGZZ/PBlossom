@@ -5252,28 +5252,37 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 // 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种，并要求下边缘加大一点的不规则波动）。
 //
 // 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）；
-// 光经过下边缘时，像心跳图一样画出不规则的波浪：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每圈波形都不一样。
+// 光经过下边缘时，像心电图一样跳一下（平线上一根尖峰和前后的小起伏）：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每圈跳的位置、高低不一样。
 // 按钮本身的玻璃底和细边框由样式画（.ai-pill），这里只画光束。
 // 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 
 const PERIOD = 3000 // 光束绕一圈的毫秒数（匀速）
 const TAIL = 0.36 // 尾巴占整圈的比例
-const WAVE = 0.24 // 下边缘波浪的最大振幅（占按钮高度）
+const WAVE = 0.24 // 心跳尖峰的高度（占按钮高度）
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
-// 下边缘某处（t：从左到右 0~1）此刻偏离直线多少像素。两端为 0（接上圆弧），中间由三条频率、相位各自漂移的正弦叠成不规则的起伏
+// 下边缘某处（t：从左到右 0~1）偏离直线多少像素：像心电图（Xik 2026-12-12：不要曲线，要心跳那样的脉冲）。
+// 平时是平的；每圈在下边缘中段某处跳一次：先一个小鼓包（P），向里一小下（Q），向外一根尖峰（R），
+// 向里回弹（S），再一个缓一点的鼓包（T）。向外（往下）为正。
+// 每圈跳的位置和高低由圈数决定（伪随机），所以每圈不一样；now 是光头经过这点的时刻，一点的形状定下后就不再变
+const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s))
+const rand = (n) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v) }
 function waveOffset(t, h, now) {
-  const tau = now / 1000
-  const win = Math.pow(Math.sin(Math.PI * t), 1.6)
-  const s = 0.55 * Math.sin(2 * Math.PI * 1.35 * t - 2.1 * tau)
-    + 0.3 * Math.sin(2 * Math.PI * 2.4 * t + 1.4 * tau + 0.8)
-    + 0.15 * Math.sin(2 * Math.PI * 3.7 * t - 0.9 * tau + 2.3)
-  return WAVE * h * win * s
+  const lap = Math.floor(now / PERIOD)
+  const c = 0.36 + 0.28 * rand(lap) // 这一圈跳在哪
+  const amp = WAVE * h * (0.8 + 0.2 * rand(lap + 0.5)) // 这一圈跳多高
+  const d = t - c
+  const v = 0.13 * gauss(d + 0.15, 0.028)
+    - 0.22 * gauss(d + 0.03, 0.011)
+    + 1.0 * gauss(d, 0.014)
+    - 0.32 * gauss(d - 0.03, 0.012)
+    + 0.2 * gauss(d - 0.17, 0.038)
+  return amp * v
 }
 
 // 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点。
@@ -5289,7 +5298,7 @@ function outline(box, now) {
   const mid = x + w / 2
   const pts = []
   const line = (xa, xb, yy, bottom) => {
-    const n = Math.max(2, Math.round(Math.abs(xb - xa)))
+    const n = Math.max(2, Math.round(Math.abs(xb - xa) * (bottom ? 3 : 1))) // 下边缘采得密一点，尖峰才尖
     for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy, bottom })
   }
   const arc = (cx, a0, a1) => {
