@@ -554,3 +554,19 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 往昔搜索框借用圆钮的玻璃底，但它是输入框：点按、悬停都不缩放、不上浮 */
 .circle-btn.history-search:active, .circle-btn.history-search:hover { transform: none; opacity: 1; }
 @media (min-width: 768px) { .history-search { width: 240px; } }
+
+/* 加到主屏幕后，iOS 的状态栏是一块不透明的纯色（theme-color = 底色）：想让流光透到状态栏下面只能用 black-translucent，
+   但那样时间、电量的字固定成白色，浅色背景上看不清（iOS 26.1 起透明也不稳定）。
+   退一步：页面最上面一道渐隐，从状态栏同色过渡到流光，去掉中间那条硬边（Xik 2026-12-12） */
+@media (display-mode: standalone) {
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: 15;
+    left: 0; right: 0; top: 0;
+    height: 56px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--paper, #F5F4F1), rgba(245, 244, 241, 0));
+  }
+  body:has(.app.dark)::before { background: linear-gradient(to bottom, var(--paper, #0E0E0D), rgba(14, 14, 13, 0)); }
+}

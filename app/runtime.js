@@ -578,6 +578,16 @@
     app.directive('longpress', LONGPRESS)
     app.mount('#app')
     window.__page = page
+    // 状态栏颜色跟着 App 里选的深浅色走（Xik 2026-12-12）：只按系统深浅的两条 theme-color 在“App 里选深色、系统是浅色”时会对不上
+    const syncThemeColor = () => {
+      const el = document.querySelector('.app')
+      if (!el) return
+      const paper = getComputedStyle(el).getPropertyValue('--paper').trim() || '#F5F4F1'
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', paper) })
+    }
+    const appEl = document.querySelector('.app')
+    if (appEl) new MutationObserver(syncThemeColor).observe(appEl, { attributes: true, attributeFilter: ['class'] })
+    syncThemeColor()
     // 三个数字格的键盘（Xik 2026-12-12）：
     // 空格子里按删除 → 回到前一格并删掉它最后一位；空格、逗号、句点 → 换到下一格（和键盘上的“下一项”一样）；
     // 上下方向键不让它把数字加一减一（type=number 的默认行为）；满三位不再收数字
