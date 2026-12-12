@@ -1458,7 +1458,7 @@ Page({
       const want = this.data.resultMode && !this.data.xlrMode
       if (want && !this._aiGlint) this._aiGlintStart()
       if (!want && this._aiGlint) this._aiGlintEnd()
-    }, 400)
+    }, 120) // 进结果页后尽快亮起来（原来 400ms，加上切页时让帧，刚进来有将近一秒是空的，Xik 2026-12-12）
   },
 
   _aiGlintStart() {
@@ -1482,8 +1482,8 @@ Page({
       const state = { node, caf, frame: 0 }
       const tick = () => {
         if (this._aiGlint !== state) return
-        // 切页、节气条动画时让出这一帧（同背景柔光）；时间照走，恢复时光在该在的位置
-        if (!this.data.motionBusy) {
+        // 不像背景柔光那样在切页时让帧：一帧只要约 0.2ms，而刚进结果页时按钮就该亮着
+        {
           // 调色板随主题色、深浅变；只在变了时重算
           const key = this.data.accentId + (this.data.isDark ? ':d' : ':l')
           if (state.key !== key) { state.key = key; state.palette = glintPalette(accentOption(this.data.accentId), this.data.isDark) }
@@ -5252,7 +5252,7 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 // 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种，并要求下边缘加大一点的不规则波动）。
 //
 // 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）；
-// 光经过下边缘时，像心电图一样跳一下（平线上一根尖峰和前后的小起伏）：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每圈跳的位置、高低不一样。
+// 光经过下边缘时，像心电图一样跳一下（平线上一根尖峰和前后的小起伏）：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每次跳三下，位置、高低每圈不一样。
 // 按钮本身的玻璃底和细边框由样式画（.ai-pill），这里只画光束。
 // 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
@@ -5266,23 +5266,30 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
-// 下边缘某处（t：从左到右 0~1）偏离直线多少像素：像心电图（Xik 2026-12-12：不要曲线，要心跳那样的脉冲）。
-// 平时是平的；每圈在下边缘中段某处跳一次：先一个小鼓包（P），向里一小下（Q），向外一根尖峰（R），
+// 下边缘某处（t：从左到右 0~1）偏离直线多少像素：像心电图（Xik 2026-12-12：不要曲线，要心跳那样的脉冲，数量多一点）。
+// 平时是平的；光每经过一次，下边缘跳 BEATS 下。每一下：先一个小鼓包（P），向里一小下（Q），向外一根尖峰（R），
 // 向里回弹（S），再一个缓一点的鼓包（T）。向外（往下）为正。
-// 每圈跳的位置和高低由圈数决定（伪随机），所以每圈不一样；now 是光头经过这点的时刻，一点的形状定下后就不再变
+// 每一下的位置在均分点附近错开一点、高低也不同（按圈数伪随机），所以不机械、每圈不一样；
+// now 是光头经过这点的时刻，一点的形状定下后就不再变
+const BEATS = 3
 const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s))
 const rand = (n) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v) }
-function waveOffset(t, h, now) {
-  const lap = Math.floor(now / PERIOD)
-  const c = 0.36 + 0.28 * rand(lap) // 这一圈跳在哪
-  const amp = WAVE * h * (0.8 + 0.2 * rand(lap + 0.5)) // 这一圈跳多高
-  const d = t - c
-  const v = 0.13 * gauss(d + 0.15, 0.028)
+function beat(d) {
+  return 0.13 * gauss(d + 0.15, 0.028)
     - 0.22 * gauss(d + 0.03, 0.011)
     + 1.0 * gauss(d, 0.014)
     - 0.32 * gauss(d - 0.03, 0.012)
     + 0.2 * gauss(d - 0.17, 0.038)
-  return amp * v
+}
+function waveOffset(t, h, now) {
+  const lap = Math.floor(now / PERIOD)
+  let v = 0
+  for (let i = 0; i < BEATS; i++) {
+    const c = (i + 0.5) / BEATS + (rand(lap * 7 + i) - 0.5) * 0.1 // 这一下跳在哪
+    const amp = 0.6 + 0.4 * rand(lap * 7 + i + 0.37) // 这一下跳多高
+    v += amp * beat((t - c) / 0.5) // 一下占的宽度收窄到一半，三下才放得下
+  }
+  return WAVE * h * v * smooth(0, 0.03, t) * smooth(0, 0.03, 1 - t) // 两端回到 0，接上圆弧
 }
 
 // 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点。
@@ -5325,6 +5332,7 @@ function outline(box, now) {
     p.u = (((head - p.s) % L) + L) % L
     if (p.bottom) {
       const passed = now - (p.u / L) * PERIOD // 光头经过这一点的时刻
+      p.flatY = p.y
       p.y += waveOffset((p.x - lx) / (rx - lx), h, passed)
     }
   }
@@ -5353,22 +5361,24 @@ function drawFrame(ctx, box, now, palette) {
   }
   ctx.lineCap = 'butt'
   ctx.lineJoin = 'round'
-  const pass = (width, alpha) => {
+  // flat：宽晕沿没跳动的直线走——尖峰上套宽晕会叠成一团一团的污点（实测），尖峰只用细线画，干净
+  const yOf = (p, flat) => (flat && p.flatY !== undefined ? p.flatY : p.y)
+  const pass = (width, alpha, flat) => {
     ctx.lineWidth = width
     for (const sg of segs) {
       ctx.strokeStyle = rgba(sg.c, sg.a * alpha)
       ctx.beginPath()
-      ctx.moveTo(pts[sg.k].x, pts[sg.k].y)
-      for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, pts[q].y)
+      ctx.moveTo(pts[sg.k].x, yOf(pts[sg.k], flat))
+      for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, yOf(pts[q], flat))
       ctx.stroke()
     }
   }
-  pass(box.h * 0.22, 0.12)
-  pass(box.h * 0.094, 0.3)
+  pass(box.h * 0.22, 0.12, true)
+  pass(box.h * 0.094, 0.22, true)
   pass(Math.max(1, box.h * 0.047), 1)
 }
 
-module.exports = { PERIOD, WAVE, waveOffset, outline, drawFrame }
+module.exports = { PERIOD, WAVE, BEATS, waveOffset, outline, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
