@@ -26,7 +26,11 @@ function swapNoteLine(text, oldNote, line) {
   }
   return text
 }
-const HISTORY_LIMIT = 1000
+// 往昔最多 5000 条（Xik 2026-12-12）。存储分段：每段 500 条一个存储项（小程序单项上限 1MB），第一段在原来的键里
+const HISTORY_LIMIT = 5000
+const HISTORY_CHUNK = 500
+// 往昔列表一次显示 100 条，滑到底再加 100 条；筛选、搜索照样查全部记录
+const HISTORY_PAGE = 100
 // 往昔列表要显示的卦名、时间存进记录里（view），进往昔直接读，不再逐条重算；算法改了卦名就加 1，让旧缓存重算一次
 const HISTORY_VIEW_VERSION = 1
 const APP_VERSION = '3.3.2'
@@ -600,7 +604,9 @@ Page({
     historyYears: [],   // 往昔里出现过的年份，新的在前
     historyYearSel: [],
     historyAccSel: [],  // 反馈筛选：符合 / 部分 / 不符，单选
-    historyQuery: '',   // 往昔搜索：备注、卦名、标签里的字
+    historyQuery: '',
+    historyShown: 100,  // 往昔列表已显示几条
+    historyMatchCount: 0,   // 往昔搜索：备注、卦名、标签里的字
     // 与启新切换同一次序（梅花、小六壬、六壬）
     historyTypes: [{ id: 'meihua', label: '梅花' }, { id: 'xiaoliuren', label: '小六壬' }, { id: 'liuren', label: '六壬' }],
     tagFilterOpen: false,
@@ -1620,26 +1626,69 @@ Page({
   },
   // 往昔按标签筛：和结果页一样单选，点另一个就换成它，再点取消（Xik 2026-12-10：不需要选两个标签）
   setHistoryTag(e) {
-    this.setData({ historyTagSel: tagUtils.selectTag(this.data.historyTagSel, e.currentTarget.dataset.tag) })
+    this.setHistoryFilter({ historyTagSel: tagUtils.selectTag(this.data.historyTagSel, e.currentTarget.dataset.tag) })
   },
   // 方法单选：一条记录只有一种方法，和标签一起取交集时不能多选；点已选的取消，点别的换成它
   setHistoryType(e) {
     const t = e.currentTarget.dataset.type
-    this.setData({ historyTypeSel: this.data.historyTypeSel[0] === t ? [] : [t] })
+    this.setHistoryFilter({ historyTypeSel: this.data.historyTypeSel[0] === t ? [] : [t] })
   },
   // 年份单选：一条记录只属于一年
   setHistoryYear(e) {
     const y = e.currentTarget.dataset.year
-    this.setData({ historyYearSel: this.data.historyYearSel[0] === y ? [] : [y] })
+    this.setHistoryFilter({ historyYearSel: this.data.historyYearSel[0] === y ? [] : [y] })
   },
   // 反馈单选：一条记录只有一个评价
   setHistoryAcc(e) {
     const v = e.currentTarget.dataset.v
-    this.setData({ historyAccSel: this.data.historyAccSel[0] === v ? [] : [v] })
+    this.setHistoryFilter({ historyAccSel: this.data.historyAccSel[0] === v ? [] : [v] })
   },
-  clearHistoryTags() { this.setData({ historyTypeSel: [], historyYearSel: [], historyAccSel: [], historyTagSel: [], historyQuery: '' }) },
+  clearHistoryTags() { this.setHistoryFilter({ historyTypeSel: [], historyYearSel: [], historyAccSel: [], historyTagSel: [], historyQuery: '' }) },
 
-  onHistoryQuery(e) { this.setData({ historyQuery: e.detail.value }) },
+  onHistoryQuery(e) { this.setHistoryFilter({ historyQuery: e.detail.value }) },
+
+  // ── 往昔列表：筛选、搜索在这里对全部记录做，界面只拿当前要显示的那一页（Xik 2026-12-12） ──
+  // 规则和 ui.wxs 的 matches 一样：方法、年份、反馈单选，标签取交集，搜索看备注、卦名、标签
+  historyMatches(r, f) {
+    const has = (arr, v) => Array.isArray(arr) && arr.indexOf(v) >= 0
+    const liu = r.type === 'liuren' || r.type === 'xiaoliuren'
+    if (f.historyQuery) {
+      const parts = [r.note || '', r.question || '', r.title || '']
+      ;(r.cards || []).forEach(c => parts.push((c && c.name) || ''))
+      ;(r.tags || []).forEach(t => parts.push(t))
+      if (parts.join(' ').toLowerCase().indexOf(String(f.historyQuery).toLowerCase()) < 0) return false
+    }
+    if (f.historyTypeSel && f.historyTypeSel.length && !has(f.historyTypeSel, r.type || 'meihua')) return false
+    if (f.historyYearSel && f.historyYearSel.length && !has(f.historyYearSel, String((liu ? r.solar : r.timestamp) || '').slice(0, 4))) return false
+    if (f.historyAccSel && f.historyAccSel.length && !has(f.historyAccSel, r.accuracy || '')) return false
+    return (f.historyTagSel || []).every(t => has(r.tags, t))
+  },
+
+  // 算出界面要的列表：符合筛选的前 shown 条，只带简要信息
+  historyView(filters, shown) {
+    const f = Object.assign({}, this.data, filters)
+    const all = this._historyFull || []
+    const matched = all.filter(r => this.historyMatches(r, f))
+    this._historyMatched = matched
+    const n = Math.max(HISTORY_PAGE, shown || this.data.historyShown || HISTORY_PAGE)
+    return { historyItems: matched.slice(0, n).map(r => this.slimHistoryItem(r)), historyMatchCount: matched.length, historyShown: n }
+  },
+
+  // 改筛选、搜索：从第一页重新显示
+  setHistoryFilter(patch) {
+    this.setData(Object.assign({}, patch, this.historyView(patch, HISTORY_PAGE)))
+  },
+
+  // 滑到底：再显示 100 条
+  loadMoreHistory() {
+    const matched = this._historyMatched || []
+    const shown = this.data.historyShown || HISTORY_PAGE
+    if (shown >= matched.length) return
+    const n = shown + HISTORY_PAGE
+    const patch = { historyShown: n }
+    matched.slice(shown, n).forEach((r, i) => { patch[`historyItems[${shown + i}]`] = this.slimHistoryItem(r) })
+    this.setData(patch)
+  },
 
   // ── 结果页标签：梅花、六壬共用；改了就存进往昔里对应的那条记录 ──
   // 物象全表：点体用、物象里的卦名，在卦象卡里展开这一卦的万物属类；再点同一卦收起。只在网页有（utils/features.js）
@@ -2439,7 +2488,13 @@ Page({
   getStoredHistoryPayload() {
     const stored = wx.getStorageSync(STORAGE_KEY)
     if (stored && typeof stored === 'object' && !Array.isArray(stored) && stored.version === HISTORY_STORAGE_VERSION) {
-      return { raw: stored, items: Array.isArray(stored.items) ? stored.items : [], needsMigration: false }
+      let items = Array.isArray(stored.items) ? stored.items : []
+      // 后面几段放在 _part_1、_part_2… 里，按顺序接上
+      for (let i = 1; i < (Number(stored.parts) || 1); i++) {
+        const part = wx.getStorageSync(`${STORAGE_KEY}_part_${i}`)
+        if (Array.isArray(part)) items = items.concat(part)
+      }
+      return { raw: stored, items, needsMigration: false }
     }
     return { raw: stored, items: Array.isArray(stored) ? stored : [], needsMigration: Array.isArray(stored) }
   },
@@ -2506,11 +2561,19 @@ Page({
     if (!this._unreadableHistory) this.readStoredHistoryItems()
     // 记下这次写入的时间：存储里还是这个时间，说明没人改过，进往昔不必重读
     const updatedAt = Math.max(Date.now(), (this._historyStamp || 0) + 1)
+    const all = serializedItems.filter(Boolean).concat(this._unreadableHistory || [])
+    const parts = Math.max(1, Math.ceil(all.length / HISTORY_CHUNK))
+    const old = wx.getStorageSync(STORAGE_KEY)
+    const oldParts = (old && Number(old.parts)) || 1
+    // 先写后面几段，最后写第一段：第一段里的 parts 和 updatedAt 说明整份写完了
+    for (let i = 1; i < parts; i++) wx.setStorageSync(`${STORAGE_KEY}_part_${i}`, all.slice(i * HISTORY_CHUNK, (i + 1) * HISTORY_CHUNK))
     wx.setStorageSync(STORAGE_KEY, {
       version: HISTORY_STORAGE_VERSION,
       updatedAt,
-      items: serializedItems.filter(Boolean).concat(this._unreadableHistory || []),
+      parts,
+      items: all.slice(0, HISTORY_CHUNK),
     })
+    for (let i = parts; i < oldParts; i++) wx.removeStorageSync(`${STORAGE_KEY}_part_${i}`)
     this._historyStamp = updatedAt
   },
 
@@ -2581,7 +2644,8 @@ Page({
     const historyYears = Array.from(new Set(sorted.map(r => stampOf(r).slice(0, 4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse()
     const historyYearSel = (this.data.historyYearSel || []).filter(y => historyYears.indexOf(y) >= 0)
     this._historyFull = sorted
-    this.setData(Object.assign({ historyItems: sorted.map(r => this.slimHistoryItem(r)), historyLoaded: true, historyTags, historyTagSel, historyYears, historyYearSel }, extra))
+    const sel = { historyTagSel, historyYearSel }
+    this.setData(Object.assign(this.historyView(sel), { historyLoaded: true, historyTags }, sel, extra))
     return sorted
   },
 
@@ -3826,6 +3890,9 @@ Page({
   onHistoryScroll(e) {
     // 记下滚到哪里（不 setData，不触发渲染），回到往昔时接着看
     this._historyScrollTop = e.detail.scrollTop
+    // 网页没有 scrolltolower，靠滚动位置判断快到底了
+    const d = e.detail
+    if (d.clientHeight && d.scrollHeight && d.scrollTop + d.clientHeight > d.scrollHeight - 600) this.loadMoreHistory()
     const scrolled = e.detail.scrollTop > 2
     if (scrolled !== !!this.data.historyScrolled) this.setData({ historyScrolled: scrolled })
   },

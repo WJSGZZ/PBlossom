@@ -521,7 +521,11 @@
         } else value = $event
         const target = { dataset, id }
         const detail = { value }
-        if ($event instanceof Event && $event.type === 'scroll') detail.scrollTop = $event.target.scrollTop
+        if ($event instanceof Event && $event.type === 'scroll') {
+          detail.scrollTop = $event.target.scrollTop
+          detail.scrollHeight = $event.target.scrollHeight
+          detail.clientHeight = $event.target.clientHeight
+        }
         fn({ type: name, currentTarget: target, target, detail })
       },
     }
