@@ -5262,9 +5262,10 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 const PERIOD = 5600 // 走一圈的毫秒数
 const SLOW_BOTTOM = 0.7 // 下边缘上的速度（相对其余部分）
 const WAVE = 0.14 // 波浪振幅占按钮高的比例
-const FLOOR = 0.1 // 整圈最淡处的亮度
+const FLOOR = 0.32 // 整圈最淡处的亮度
 // 几道亮处：at 是在整圈上的位置（比例），amp 是亮度，tail 是身后淡下去的长短
-const LOBES = [{ at: 0, amp: 1, tail: 0.17 }, { at: 0.38, amp: 0.62, tail: 0.11 }, { at: 0.7, amp: 0.42, tail: 0.08 }]
+// Xik 2026-12-12：改成深、浅两段渐变（原来三道），最淡处也不能太淡（FLOOR 0.1 → 0.32）
+const LOBES = [{ at: 0, amp: 1, tail: 0.26 }, { at: 0.47, amp: 0.6, tail: 0.22 }]
 const RIPPLE_DECAY = 0.14 // 光走过后波浪平复的快慢（按整圈比例）
 const RIPPLE_REST = 0.12 // 平复后剩下的余波
 
@@ -5326,7 +5327,7 @@ function drawFrame(ctx, box, now, rgb, glow) {
   const head = ((now % PERIOD) / PERIOD) * total
   const n = pts.length - 1
   // 几道亮处一起绕（Xik：渐变不必从头亮到尾，可以渐变几次）：每道各有自己的光头，身后渐渐淡下去；
-  // 一道主光，另外两道更淡，间距故意不均匀，看着不机械。某点的亮度取几道里最亮的那一份
+  // 一深一浅两段，间距略不对半，看着不机械。某点的亮度取几道里最亮的那一份
   const lobeAt = (k) => { // 返回 [亮度 0~1, 波浪强度 0~1]
     let lit = 0
     let ripple = 0
