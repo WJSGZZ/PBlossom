@@ -727,7 +727,7 @@
       if (!text) return
       const d = page.data
       const id = d.liurenMode ? d.liurenResult && d.liurenResult._historyId : d.currentResult && d.currentResult.id
-      const record = d.historyItems.find((r) => r.id === id)
+      const record = id != null ? page.findHistoryRecord(id) : null
       saveFile(new Blob([text], { type: 'text/plain;charset=utf-8' }), record ? recordFileName(record) : `PBlossom ${today()}.txt`)
     }
     // 导出全部记录：和小程序同一份（page.exportCastFile），一个 .txt、每行一条 PBC，可以再从文件导入（Xik 2026-12-11）。

@@ -26,6 +26,9 @@ function swapNoteLine(text, oldNote, line) {
   }
   return text
 }
+const HISTORY_LIMIT = 1000
+// 往昔列表要显示的卦名、时间存进记录里（view），进往昔直接读，不再逐条重算；算法改了卦名就加 1，让旧缓存重算一次
+const HISTORY_VIEW_VERSION = 1
 const APP_VERSION = '3.3.2'
 
 const NAV_TABS = [
@@ -1003,9 +1006,8 @@ Page({
       id: Date.now(),
     }
     const result = loadDivinationUtils().recalculateFromStored(storedItem)
-    const historyItems = this.prependHistoryItem(result)
+    this.prependHistoryItem(result)
     this.enterPlumResult(result, 'history', {
-      historyItems,
       calcInput: inputNums.join(', '),
       canSubmit: true,
     })
@@ -1033,9 +1035,8 @@ Page({
     result.calendar.locationAttempted = locationAttempted
     const input = this.buildLiurenInput(dateStr, timeStr, question, Number.isFinite(longitude) ? longitude : null, locationAttempted, overrides)
     const record = this.buildLiurenHistoryRecord(result, input)
-    const historyItems = this.prependHistoryItem(record)
+    this.prependHistoryItem(record)
     this.enterLiurenResult(result, 'history', {
-      historyItems,
       liurenCustomTime: true,
       liurenDateStr: dateStr,
       liurenDateDisplay: formatDateDisplay(dateStr),
@@ -1062,8 +1063,8 @@ Page({
     const xlrInput = Object.assign({ dateStr, timeStr, question: decodeShare(options.q) || '' }, nums ? { nums } : {})
     const result = loadXlrUtils().performXiaoliuren(xlrInput)
     result.tags = []
-    const historyItems = this.prependHistoryItem(this.buildXlrHistoryRecord(result, xlrInput))
-    this.enterXlrResult(result, 'history', { historyItems })
+    this.prependHistoryItem(this.buildXlrHistoryRecord(result, xlrInput))
+    this.enterXlrResult(result, 'history', {})
   },
 
   restoreSharedLiurenForm(options) {
@@ -1992,8 +1993,8 @@ Page({
       const xlrInput = Object.assign({ dateStr: xlrDateStr, timeStr: xlrTimeStr, question: '' }, nums ? { nums } : {})
       const result = loadXlrUtils().performXiaoliuren(xlrInput)
       result.tags = []
-      const historyItems = this.prependHistoryItem(this.buildXlrHistoryRecord(result, xlrInput))
-      this.enterXlrResult(result, 'calc', { historyItems })
+      this.prependHistoryItem(this.buildXlrHistoryRecord(result, xlrInput))
+      this.enterXlrResult(result, 'calc', {})
     } catch (err) {
       console.error('小六壬计算错误:', err)
       this.showCustomToast('计算失败')
@@ -2173,13 +2174,12 @@ Page({
       }
     }
     const result = divinationUtils.decorateResult(divinationUtils.performDivination(nums, at))
-    const historyItems = this.prependHistoryItem(result)
+    this.prependHistoryItem(result)
     this.setData({ calcTransitioning: true, calcTransitionPhase: 'launch' })
     if (this._calcTransitionTimer) clearTimeout(this._calcTransitionTimer)
     this._calcTransitionTimer = setTimeout(() => {
       this._calcTransitionTimer = null
       this.enterPlumResult(result, 'calc', {
-        historyItems,
         calcInput: nums.join(', '),
         canSubmit: true,
         calcTransitioning: false,
@@ -2409,6 +2409,33 @@ Page({
     return result
   },
 
+  // 存进手机的一条：起卦需要的几项，再加往昔列表要显示的卦名、时间（view）
+  serializeForStorage(item) {
+    const out = this.serializeHistoryItem(item)
+    if (!out) return null
+    const liu = item.type === 'liuren' || item.type === 'xiaoliuren'
+    const names = liu ? null : (item.cards || []).map(c => (c && c.name) || '')
+    if (liu ? item.title && item.solar : names.length && names[0]) {
+      out.view = liu ? { v: HISTORY_VIEW_VERSION, title: item.title, solar: item.solar } : { v: HISTORY_VIEW_VERSION, names }
+    }
+    return out
+  },
+
+  // 存储里有 view 的记录不重算：拼成一条“轻记录”，够往昔列表显示、搜索、筛选，点开时再按起卦数据重算整卦（Xik 2026-12-12）
+  lightHistoryRecord(item) {
+    const view = item && item.view
+    if (!view || view.v !== HISTORY_VIEW_VERSION || item.id == null) return null
+    const base = this.serializeHistoryItem(item)
+    if (!base) return null
+    if (base.type === 'liuren' || base.type === 'xiaoliuren') {
+      if (!view.title || !view.solar) return null
+      const input = base.liurenInput || base.xlrInput
+      return Object.assign(base, { title: view.title, solar: view.solar, question: input.question || '' })
+    }
+    if (!Array.isArray(view.names) || !view.names[0]) return null
+    return Object.assign(base, { cards: view.names.map(name => ({ name })) })
+  },
+
   getStoredHistoryPayload() {
     const stored = wx.getStorageSync(STORAGE_KEY)
     if (stored && typeof stored === 'object' && !Array.isArray(stored) && stored.version === HISTORY_STORAGE_VERSION) {
@@ -2505,36 +2532,56 @@ Page({
     const payload = this.getStoredHistoryPayload()
     const unreadable = []
     const historyItems = this.sortHistoryItems(payload.items.map((item, index) => {
-      const record = this.normalizeStoredHistoryItem(item, divUtils, index)
+      const record = this.lightHistoryRecord(item) || this.normalizeStoredHistoryItem(item, divUtils, index)
       if (!record && item && typeof item === 'object') unreadable.push(item)
       return record
     }).filter(Boolean))
     this._unreadableHistory = unreadable
     if (payload.needsMigration || options.persistClean) {
       this.backupLegacyHistory(payload.raw)
-      this.persistSerializedHistory(historyItems.map(item => this.serializeHistoryItem(item)))
+      this.persistSerializedHistory(historyItems.map(item => this.serializeForStorage(item)))
     }
     return historyItems
   },
 
+  // 完整记录（整卦算好的结果）只放在页面内存里；界面上的 historyItems 只是每条的简要信息。
+  // 每条完整结果有 5–8KB，全部传给界面，一百多条就超过小程序单次 1MB 的上限（Xik 2026-12-12）
   getHistoryItemsForWrite() {
-    if (this.data.historyLoaded || this.data.historyItems.length) {
-      return this.data.historyItems
-    }
+    if (this._historyFull) return this._historyFull
+    if (this.data.historyLoaded || this.data.historyItems.length) return this.data.historyItems
     return this.readStoredHistoryItems()
+  },
+
+  // 往昔列表一行要用的：类型、时间、卦名、备注、标签、反馈，搜索也只看这些
+  slimHistoryItem(r) {
+    const liu = r.type === 'liuren' || r.type === 'xiaoliuren'
+    const out = { id: r.id, type: r.type || 'meihua' }
+    if (liu) { out.solar = r.solar || ''; out.title = r.title || ''; out.question = r.question || '' } else {
+      out.timestamp = r.timestamp || ''
+      out.note = r.note || ''
+      out.cards = (r.cards || []).map(c => ({ name: (c && c.name) || '' }))
+    }
+    if (r.tags && r.tags.length) out.tags = r.tags
+    if (r.accuracy) out.accuracy = r.accuracy
+    return out
+  },
+
+  findHistoryRecord(id) {
+    return this.getHistoryItemsForWrite().find(r => r.id === id) || null
   },
 
   saveHistoryItems(historyItems, extra = {}) {
     const cleanItems = historyItems.filter(item => this.serializeHistoryItem(item))
     const sorted = this.sortHistoryItems(cleanItems)
-    this.persistSerializedHistory(sorted.map(item => this.serializeHistoryItem(item)))
+    this.persistSerializedHistory(sorted.map(item => this.serializeForStorage(item)))
     const historyTags = tagUtils.usedTags(sorted, this.data.tagCatalog)
     // 所选标签里已经没有记录用的（删了记录或去掉了标签）就去掉
     const historyTagSel = (this.data.historyTagSel || []).filter(t => historyTags.indexOf(t) >= 0)
     const stampOf = (r) => String((r.type === 'liuren' || r.type === 'xiaoliuren' ? r.solar : r.timestamp) || '')
     const historyYears = Array.from(new Set(sorted.map(r => stampOf(r).slice(0, 4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse()
     const historyYearSel = (this.data.historyYearSel || []).filter(y => historyYears.indexOf(y) >= 0)
-    this.setData(Object.assign({ historyItems: sorted, historyLoaded: true, historyTags, historyTagSel, historyYears, historyYearSel }, extra))
+    this._historyFull = sorted
+    this.setData(Object.assign({ historyItems: sorted.map(r => this.slimHistoryItem(r)), historyLoaded: true, historyTags, historyTagSel, historyYears, historyYearSel }, extra))
     return sorted
   },
 
@@ -2566,7 +2613,13 @@ Page({
     }
 
     this._lastSave = 'added'
-    const historyItems = [historyItem].concat(baseItems.filter(r => r.id !== historyItem.id)).slice(0, 50)
+    let historyItems = [historyItem].concat(baseItems.filter(r => r.id !== historyItem.id))
+    // 上限从 50 放宽到 1000：列表只传简要信息后，存储放得下几千条；真到上限才删最旧的一条，并明说（Xik 2026-12-12）
+    if (historyItems.length > HISTORY_LIMIT) {
+      historyItems = this.sortHistoryItems(historyItems).slice(0, HISTORY_LIMIT)
+      if (historyItems.indexOf(historyItem) < 0) historyItems[HISTORY_LIMIT - 1] = historyItem
+      this.showCustomToast(`往昔满 ${HISTORY_LIMIT} 条，删了最旧一条`)
+    }
     return this.saveHistoryItems(historyItems, extra)
   },
 
@@ -2658,13 +2711,13 @@ Page({
   openHistoryItem(e) {
     if (this._deleteJustCompleted) return
     const id = Number(e.currentTarget.dataset.id)
-    const record = this.data.historyItems.find(r => r.id === id)
+    const record = this.findHistoryRecord(id)
     if (!record) return
 
     if (record.type === 'xiaoliuren') {
       const xlrResult = this.recalculateXlrFromStored(record)
       if (!xlrResult) return
-      this.enterXlrResult(xlrResult, 'history', { historyItems: this.data.historyItems, historyLoaded: true })
+      this.enterXlrResult(xlrResult, 'history', { historyLoaded: true })
       return
     }
 
@@ -2674,7 +2727,6 @@ Page({
       liurenResult.tags = tagUtils.cleanTags(record.tags)
       Object.assign(liurenResult, accuracyField(record))
       this.enterLiurenResult(liurenResult, 'history', {
-        historyItems: this.data.historyItems,
         historyLoaded: true,
       })
       return
@@ -2685,7 +2737,6 @@ Page({
     // 重算只带回问事、标签等字段，反馈要从记录上补回来（漏了它，从往昔点开时评价像没存上，2026-12-10）
     Object.assign(currentResult, accuracyField(record))
     this.enterPlumResult(currentResult, 'history', {
-      historyItems: this.data.historyItems,
       historyLoaded: true,
       calcInput: currentResult.inputNums.join(', '),
       canSubmit: true,
@@ -2803,7 +2854,7 @@ Page({
     setTimeout(() => { this._deleteJustCompleted = false }, 600)
     this.setData({ collapsingId: id })
     setTimeout(() => {
-      const historyItems = this.data.historyItems.filter(r => r.id !== id)
+      const historyItems = this.getHistoryItemsForWrite().filter(r => r.id !== id)
       const currentResult = this.data.currentResult && this.data.currentResult.id === id ? null : this.data.currentResult
       // Also clear liuren result if deleted
       const liurenResult = this.data.liurenResult && this.data.liurenResult._historyId === id ? null : this.data.liurenResult
@@ -3699,11 +3750,9 @@ Page({
       // Save to history
       const liurenInput = this.buildLiurenInput(liurenDateStr, liurenTimeStr, liurenQuestion, liurenLongitude, liurenLocationAttempted, overrides)
       const record = this.buildLiurenHistoryRecord(result, liurenInput)
-      const historyItems = this.prependHistoryItem(record)
+      this.prependHistoryItem(record)
       const sourceTab = this.data.activeTab === 'calc' ? 'calc' : 'liuren'
-      this.enterLiurenResult(result, sourceTab, {
-        historyItems,
-      })
+      this.enterLiurenResult(result, sourceTab, {})
     } catch (err) {
       console.error('六壬计算错误:', err)
       this.showCustomToast('计算失败')
