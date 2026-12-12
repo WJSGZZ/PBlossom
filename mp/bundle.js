@@ -1472,8 +1472,8 @@ Page({
       node.width = Math.round(width * dpr)
       node.height = Math.round(height * dpr)
       const ctx = node.getContext('2d')
-      // 画布四周比按钮各大 16rpx，按钮高 64rpx，所以画布高 96rpx：边距 = 画布高的 1/6（小程序、网页都成立）
-      const m = height / 6
+      // 画布四周比按钮各大 24rpx（留给下边缘的波浪和晕），按钮高 64rpx，所以画布高 112rpx：边距 = 画布高的 24/112（小程序、网页都成立）
+      const m = height * 24 / 112
       const box = { x: m, y: m, w: width - 2 * m, h: height - 2 * m }
       const raf = node.requestAnimationFrame ? (f) => node.requestAnimationFrame(f) : (f) => requestAnimationFrame(f)
       const caf = node.cancelAnimationFrame ? (id) => node.cancelAnimationFrame(id) : (id) => cancelAnimationFrame(id)
@@ -5249,28 +5249,35 @@ module.exports = AI_PROMPTS
 
 }
 defs["utils/ai-glint.js"] = function (module, exports, require) {
-// 「Ask AI」按钮的动效：墨入清水（Xik 2026-12-12，第五版，完全重做）。
+// 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种，并要求下边缘加大一点的不规则波动）。
 //
-// 按钮这块玻璃里有三团墨（主题色和两种近色），像滴进清水的墨，缓慢地逆时针游走、交融；
-// 按钮的边不另画一圈装饰线，而是被墨“染”到的地方才亮起来：墨团游近哪一段边，那段就映出颜色，边外再透出一点微光。
-// 和 App 背景的游光是同一种语言（几团柔光缓慢游走、彼此交融），只是收进一个小按钮里。
-//
-// 设计取舍：
-// - 三团墨各走各的椭圆轨道，周期 9 / 11.5 / 14 秒互不成整数比，聚散不重复，看不出循环；
-// - 墨团大小也在慢慢呼吸；浓度很低，文字始终清楚；
-// - 只用画布最基本的能力（径向渐变、裁剪、描线），不用 filter / shadowBlur：小程序画布不一定支持，也省电；
-// - 边上的光按“离墨团多近”逐段算，所以是连续、柔和的，没有一个硬的光头。
+// 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）；
+// 光经过下边缘时，那一段变成几条正弦叠出来的不规则波浪，波浪形状随时间慢慢变，每圈都不一样。
+// 按钮本身的玻璃底和细边框由样式画（.ai-pill），这里只画光束。
+// 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 
-const PERIOD = 9000 // 第一团墨绕一圈的毫秒数
-const BLOBS = [
-  { period: 9000, phase: 0.0, rx: 0.78, ry: 0.62, size: 1.05, breathe: 0.7 },
-  { period: 11500, phase: 2.3, rx: 0.62, ry: 0.5, size: 0.9, breathe: 0.53 },
-  { period: 14000, phase: 4.2, rx: 0.86, ry: 0.4, size: 0.8, breathe: 0.41 },
-]
+const PERIOD = 3000 // 光束绕一圈的毫秒数（匀速）
+const TAIL = 0.36 // 尾巴占整圈的比例
+const WAVE = 0.24 // 下边缘波浪的最大振幅（占按钮高度）
 
-// 胶囊的轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点
-function outline(box) {
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+// 下边缘某处（t：从左到右 0~1）此刻偏离直线多少像素。两端为 0（接上圆弧），中间由三条频率、相位各自漂移的正弦叠成不规则的起伏
+function waveOffset(t, h, now) {
+  const tau = now / 1000
+  const win = Math.pow(Math.sin(Math.PI * t), 1.6)
+  const s = 0.55 * Math.sin(2 * Math.PI * 1.35 * t - 2.1 * tau)
+    + 0.3 * Math.sin(2 * Math.PI * 2.4 * t + 1.4 * tau + 0.8)
+    + 0.15 * Math.sin(2 * Math.PI * 3.7 * t - 0.9 * tau + 2.3)
+  return WAVE * h * win * s
+}
+
+// 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点；下边缘的点带波浪
+function outline(box, now) {
   const { x, y, w, h } = box
   const r = h / 2
   const cy = y + r
@@ -5278,9 +5285,12 @@ function outline(box) {
   const rx = x + w - r
   const mid = x + w / 2
   const pts = []
-  const line = (xa, xb, yy) => {
+  const line = (xa, xb, yy, bottom) => {
     const n = Math.max(2, Math.round(Math.abs(xb - xa)))
-    for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy })
+    for (let i = 0; i < n; i++) {
+      const px = xa + (xb - xa) * (i / n)
+      pts.push({ x: px, y: bottom ? yy + waveOffset((px - lx) / (rx - lx), h, now) : yy, bottom })
+    }
   }
   const arc = (cx, a0, a1) => {
     const n = Math.max(8, Math.round(Math.PI * r))
@@ -5289,115 +5299,56 @@ function outline(box) {
       pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) })
     }
   }
-  line(mid, lx, y)
+  line(mid, lx, y, false)
   arc(lx, 1.5 * Math.PI, 0.5 * Math.PI)
-  line(lx, rx, y + h)
+  line(lx, rx, y + h, true)
   arc(rx, 0.5 * Math.PI, -0.5 * Math.PI)
-  line(rx, mid, y)
+  line(rx, mid, y, false)
   pts.push({ x: pts[0].x, y: pts[0].y })
   return pts
 }
 
-// 第 i 团墨此刻的位置和半径。角度随时间减小 = 屏幕上逆时针
-function blobAt(box, i, now) {
-  const b = BLOBS[i]
-  const t = now / 1000
-  const a = b.phase - (2 * Math.PI * now) / b.period
-  const cx = box.x + box.w / 2
-  const cy = box.y + box.h / 2
-  // 轨道本身也轻轻摆动，路线每圈都不完全一样
-  const wob = 1 + 0.08 * Math.sin(t * 0.37 + i * 1.9)
-  return {
-    x: cx + (box.w / 2 - box.h * 0.32) * b.rx * wob * Math.cos(a),
-    y: cy + (box.h / 2) * b.ry * Math.sin(a),
-    r: box.h * b.size * (1 + 0.16 * Math.sin(t * b.breathe + i * 2.1)),
-  }
-}
-
-function pillPath(ctx, box) {
-  const { x, y, w, h } = box
-  const r = h / 2
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.lineTo(x + w - r, y)
-  ctx.arc(x + w - r, y + r, r, -0.5 * Math.PI, 0.5 * Math.PI)
-  ctx.lineTo(x + r, y + h)
-  ctx.arc(x + r, y + r, r, 0.5 * Math.PI, 1.5 * Math.PI)
-  ctx.closePath()
-}
-
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`
 
-// 画一帧。box：按钮在画布里的位置与大小；palette：三种 [r,g,b]（ambient.glintPalette）；dark：深色模式
-function drawFrame(ctx, box, now, palette, dark) {
-  const blobs = BLOBS.map((_, i) => blobAt(box, i, now))
-  const col = (i) => palette[i % palette.length]
-  // 浓度：浅色底上是墨，压得很淡；深色底上是光雾，略浓一点
-  // 浅色底上墨一浓就像污渍（实测），所以只留一层很淡、晕得很开的染色，主角交给边上的流光
-  const inner = dark ? 0.15 : 0.06
-  const rimBase = dark ? 0.14 : 0.1
-  const rimGain = dark ? 0.8 : 0.78
-  const bloom = dark ? 0.12 : 0.07
-
-  // 1. 玻璃里的墨：三团径向渐变，裁在胶囊里；边缘分几段衰减，晕得软
-  ctx.save()
-  pillPath(ctx, box)
-  ctx.clip()
-  blobs.forEach((b, i) => {
-    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.35)
-    const c = col(i)
-    g.addColorStop(0, rgba(c, inner))
-    g.addColorStop(0.4, rgba(c, inner * 0.7))
-    g.addColorStop(0.75, rgba(c, inner * 0.2))
-    g.addColorStop(1, rgba(c, 0))
-    ctx.fillStyle = g
-    ctx.fillRect(box.x, box.y, box.w, box.h)
-  })
-  ctx.restore()
-
-  // 2. 边：每一小段的亮度和颜色由附近的墨团决定（高斯衰减，三团加权），所以光是连续流过去的
-  const pts = outline(box)
-  const sigma = box.h * 0.55
+// 画一帧。box：按钮在画布里的位置与大小；palette：几种 [r,g,b]（ambient.glintPalette，主题色和近色）
+function drawFrame(ctx, box, now, palette) {
+  const pts = outline(box, now)
+  // 按“沿边走过的路程”定位，光在弧上和直边上一样快
+  const cum = [0]
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+  const L = cum[cum.length - 1]
+  const head = ((now % PERIOD) / PERIOD) * L
+  const tail = L * TAIL
+  const from = palette[0]
+  const to = palette[1] || palette[0]
+  // 每 2 个点一笔；平头，相邻两笔首尾正好接上，不叠出深色小点（实测）
   const segs = []
   for (let k = 0; k < pts.length - 1; k += 2) {
-    const p = pts[Math.min(pts.length - 1, k + 1)]
-    let sum = 0
-    const mix = [0, 0, 0]
-    blobs.forEach((b, i) => {
-      const d = Math.hypot(p.x - b.x, p.y - b.y)
-      const wgt = Math.exp(-(d * d) / (sigma * sigma)) * (b.r / box.h)
-      sum += wgt
-      const c = col(i)
-      mix[0] += c[0] * wgt
-      mix[1] += c[1] * wgt
-      mix[2] += c[2] * wgt
-    })
-    const c = sum > 1e-4 ? mix.map((v) => Math.round(v / sum)) : col(0)
-    segs.push({ k, end: Math.min(pts.length - 1, k + 2), c, s: Math.min(1, sum) })
+    const u = (((head - cum[k]) % L) + L) % L // 这一点落后光头多远
+    if (u > tail) continue
+    const f = u / tail
+    const a = Math.pow(1 - f, 2.2) * smooth(0, 0.015, u / L) // 光头处 1.5% 的路程里淡入，不是一刀切
+    const c = from.map((v, i) => Math.round(v + (to[i] - v) * f))
+    segs.push({ k, end: Math.min(pts.length - 1, k + 2), a, c })
   }
-  // 平头：相邻两笔首尾正好接上，不重叠（圆头会在接缝处叠出一串深色小点，实测）
   ctx.lineCap = 'butt'
   ctx.lineJoin = 'round'
-  const stroke = (width, alphaOf) => {
+  const pass = (width, alpha) => {
     ctx.lineWidth = width
     for (const sg of segs) {
-      const a = alphaOf(sg.s)
-      if (a < 0.004) continue
-      ctx.strokeStyle = rgba(sg.c, a)
+      ctx.strokeStyle = rgba(sg.c, sg.a * alpha)
       ctx.beginPath()
       ctx.moveTo(pts[sg.k].x, pts[sg.k].y)
       for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, pts[q].y)
       ctx.stroke()
     }
   }
-  // 边外的微光：只在被墨染到的地方透出来（宽而淡的两层，不超出画布留的边距）
-  stroke(box.h * 0.4, (s) => bloom * 0.45 * s * s)
-  stroke(box.h * 0.2, (s) => bloom * s * s)
-  // 边本身：一条细线，平时很淡，被染到的地方亮起来
-  stroke(Math.max(1, box.h * 0.04), (s) => rimBase + rimGain * s)
+  pass(box.h * 0.22, 0.12)
+  pass(box.h * 0.094, 0.3)
+  pass(Math.max(1, box.h * 0.047), 1)
 }
 
-module.exports = { PERIOD, BLOBS, outline, blobAt, drawFrame }
+module.exports = { PERIOD, WAVE, waveOffset, outline, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
