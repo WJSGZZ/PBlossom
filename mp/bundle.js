@@ -2682,7 +2682,7 @@ Page({
         const flat = typeof text.normalize === 'function' ? text.normalize('NFKC') : text
         const castMatches = flat.match(/PB[0-9A-Za-z \t\-\u2010-\u2015]{10,}/gi)
         if (castMatches) { self.importCastCodes(castMatches.map(m => m.trim())); return }
-        const liurenMarker = text.indexOf('【六壬排盘】') >= 0
+        const liurenMarker = /^\s*大六壬\s*$/m.test(text) || text.indexOf('【六壬排盘】') >= 0
           || text.indexOf('【排盘信息】') >= 0 || text.indexOf('【起课信息】') >= 0
           || text.indexOf('【三传】') >= 0
           || (/阳历时[：:]/.test(text) && /月将[：:]/.test(text) && /干支[：:]/.test(text))
@@ -2725,11 +2725,23 @@ Page({
         }
         const numsMatch = text.match(/数字[：:]\s*(\d+)\s+(\d+)\s+(\d+)/)
         const timeMatch = text.match(/(?:开始|计算|排盘|起卦)时间[：:]\s*(.+)/)
-        const ganzhiMatch = text.match(/四柱八字[：:]\s*(.+)/)
-        const noteMatch = text.match(/【备注】[：:]\s*(.+)/)
-        if (!numsMatch || !timeMatch || !ganzhiMatch) { self.showCustomToast('无法识别'); return }
+        // 导入只要「开始时间」和「数字」两行；四柱有就用，没有按时间重算（Xik 2026-12-12：导入不需要那么多东西）
+        const ganzhiMatch = text.match(/四柱(?:八字)?[：:]\s*(.+)/)
+        const noteMatch = text.match(/(?:【备注】|备注)[：:]\s*(.+)/)
+        if (!numsMatch || !timeMatch) { self.showCustomToast('无法识别'); return }
         const inputNums = [Number(numsMatch[1]), Number(numsMatch[2]), Number(numsMatch[3])]
         const timestamp = timeMatch[1].trim()
+        if (!ganzhiMatch) {
+          const m = timestamp.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?/)
+          const at = m && makeValidDate(+m[1], +m[2], +m[3], +m[4], +m[5], +(m[6] || 0))
+          if (!at) { self.showCustomToast('无法识别'); return }
+          const divUtils = loadDivinationUtils()
+          const fresh = divUtils.performDivination(inputNums, at)
+          fresh.note = noteMatch ? noteMatch[1].trim() : ''
+          self.prependHistoryItem(divUtils.decorateResult(fresh))
+          self.showCustomToast('导入成功')
+          return
+        }
         const ganzhiRaw = ganzhiMatch[1].trim()
         const ganzhiText = ganzhiRaw.replace(/[年月日时]/g, ' ').replace(/\s+/g, ' ').trim()
         const note = noteMatch ? noteMatch[1].trim() : ''
@@ -3699,7 +3711,10 @@ Page({
 
   copyLiurenResult() {
     if (!this.data.liurenResult) return
-    const text = this.data.liurenResult.reportText || ''
+    // 每次按当前格式重新生成：旧记录里存的是旧的长格式，备注改过也以现在的为准
+    const r = this.data.liurenResult
+    let text = r.reportText || ''
+    try { if (r.calendar && r.liuren) text = loadLiurenUtils().buildReport(r) } catch (err) { /* 生成不了就用存下的那份 */ }
     wx.setClipboardData({ data: text, success: () => this.showCopiedToast('结果已复制') })
   },
 
@@ -5851,63 +5866,38 @@ function formatLingRel(rel, zhi, zhiEl, tiEl) {
   }
 }
 
+// 复制文字：给 AI 看的纯文字，每卦一行，不画爻（Xik 2026-12-12：不需要显示整个卦）。
+// 只写卦象本身和客观的生克关系；结论分、解读、走势、应期这些判断都不放进来。
+// 四令对体的生克 AI 能从四柱自己推，不再逐条列。导入只认「开始时间」「数字」两行（四柱有就用，没有按时间重算）
 function makeReport(result) {
-  const lineLabels = ['上', '五', '四', '三', '二', '初']
+  const lineLabels = ['初', '二', '三', '四', '五', '上']
   const ganzhiItems = result.ganzhiText ? result.ganzhiText.split(/\s+/) : []
   const reportGanzhi =
     ganzhiItems.length === 4
       ? `${ganzhiItems[0]}年 ${ganzhiItems[1]}月 ${ganzhiItems[2]}日 ${ganzhiItems[3]}时`
       : result.ganzhiText
-
-  const noteHeader = result.note ? `【备注】：${result.note}\n--------------------------------------------------\n` : ''
-
-  const sections = result.cards.map((card) => {
-    const tiEl = card.tiElement || ''
-    const yongEl = card.yongElement || ''
-    const linesText = card.lines
-      .map((line, index) => {
-        const lineText = line.isYang ? '━━━━━━━━━━━━' : '━━━━━  ━━━━━'
-        const mark = line.isChanging ? ' ●' : '  '
-        const note = line.roleLabel ? `${line.roleLabel}${card.huDetail ? '互' : '卦'}：${line.sideElement}` : ''
-        const row = `${lineLabels[index]}爻  ${lineText}${mark}    ${note}`
-        return index === 2 ? row + '\n─────────────────────────' : row
-      })
-      .join('\n')
-    const roleSuffix = card.huDetail ? '互' : '卦'
-    const upperRole = card.lines[1] && card.lines[1].roleLabel ? `${card.lines[1].roleLabel}${roleSuffix}` : ''
-    const lowerRole = card.lines[4] && card.lines[4].roleLabel ? `${card.lines[4].roleLabel}${roleSuffix}` : ''
-    const upperRoleText = upperRole ? ` [${upperRole}：${card.upperElement}]` : ''
-    const lowerRoleText = lowerRole ? ` [${lowerRole}：${card.lowerElement}]` : ''
-    const ling = card.lingData
-      .map((item) => `${item.label}令关系：${formatLingRel(item.rel, item.zhi, item.element, tiEl)}`)
-      .join('\n')
-    const head = [
-      `[${card.title}：${card.name}]${card.huDetail && card.huDetail.fromBian ? '（纯乾、纯坤无互卦，取变卦）' : ''}`,
-      linesText,
-      `上卦：${card.upperSymbol || ''} ${card.upperName}${card.upperNum}(${card.upperNature})${upperRoleText}`,
-      `下卦：${card.lowerSymbol || ''} ${card.lowerName}${card.lowerNum}(${card.lowerNature})${lowerRoleText}`,
-    ]
+  const nums = result.inputNums || []
+  const moving = nums.length === 3 ? lineLabels[(normalizeNumber(nums[2], 6) || 1) - 1] + '爻动' : ''
+  const cardLine = (card) => {
+    const suffix = card.huDetail ? '互' : '卦'
+    const role = (i) => (card.lines[i] && card.lines[i].roleLabel ? card.lines[i].roleLabel + suffix : '')
+    const tri = (pos, name, el, r) => `${pos}${name}（${r ? r + '·' : ''}${el}）`
+    const head = `${card.title}：${card.name}　${tri('上', card.upperName, card.upperElement, role(1))}　${tri('下', card.lowerName, card.lowerElement, role(4))}`
     const hu = card.huDetail
     if (hu) {
-      // 复制只写客观的生克关系，不写“占主动、要费力”这类解读和“偏顺”这类综合判断
-      return head.concat(
-        hu.rows.map((r) => `${r.label}：${r.name}(${r.element}) 对本卦体卦(${hu.benTiElement})：${r.rel}`),
-        [`体互与用互：${hu.inner}`]
-      ).join('\n')
+      const rels = hu.rows.map((r) => `${r.label}对体：${r.rel}`).concat([hu.inner])
+      return `${head}　${rels.join('，')}${hu.fromBian ? '（纯乾、纯坤无互卦，取变卦）' : ''}`
     }
-    return head.concat([`体用关系：${formatRelWithElements(card.relationDesc, tiEl, yongEl)}`, ling]).join('\n')
-  })
-
-  const numsText = result.inputNums ? `数字：${result.inputNums.join(' ')}` : ''
-
+    return `${head}　${formatRelWithElements(card.relationDesc, card.tiElement || '', card.yongElement || '')}`
+  }
   return [
-    `${noteHeader}开始时间：${result.timestamp}`,
-    `四柱八字：${reportGanzhi}`,
-    numsText,
-    '--------------------------------------------------',
-    sections.join('\n\n'),
-    '--------------------------------------------------',
-  ].join('\n') // 复制出去的只有卦象本身和客观的生克关系；结论分、解读、走势、应期这些判断都不放进来
+    '梅花易数',
+    `开始时间：${result.timestamp}`,
+    `四柱：${reportGanzhi}`,
+    nums.length ? `数字：${nums.join(' ')}${moving ? `（${moving}）` : ''}` : '',
+    ...result.cards.map(cardLine),
+    result.note ? `备注：${result.note}` : '',
+  ].filter(Boolean).join('\n')
 }
 
 function decorateResult(result) {
@@ -10139,48 +10129,32 @@ function buildTwelveGenerals(dayGan, hourBranch, skyByEarth, forcedMode) {
 
 // ── Report Text ───────────────────────────────────────────────────────────────
 
+// 复制文字：给 AI 看的纯文字，一样一行（Xik 2026-12-12：不需要那么麻烦）。
+// 遁干、十二宫逐条、四课的五行这些 AI 能从盘面自己推的不再列；天将并进天地盘一行。
+// 导入只认「北京时间」，月将、占时、贵人、东经有就照用（覆写的盘也能还原）
+const GENERAL_FULL = { 贵: '贵人', 蛇: '螣蛇', 雀: '朱雀', 合: '六合', 勾: '勾陈', 龙: '青龙', 空: '天空', 虎: '白虎', 常: '太常', 玄: '玄武', 阴: '太阴', 后: '天后' }
 function buildReport(data) {
   const { calendar: cal, liuren: lr, question } = data
-  const hidden = lr.hiddenStems.map(h => `${h.stem}遁${h.branch}`).join('　')
-  const plateLine = lr.heavenEarthPlate.map(x => `${x.heaven}临${x.earth}`).join('　')
-  const genLine = lr.twelveGenerals.map(x => `${x.earth}宫：${x.general}将，天盘${x.heaven}`).join('　')
-  const lessonLines = lr.fourLessons.map(x =>
-    `${x.name}：${x.subject}上${x.upper}，${x.relation}，下类=${x.lowerElement}，上神=${x.upperElement}`
-  )
-  const transLines = lr.threeTransmissions.map(x =>
-    `${x.name}：${x.sixRelative} ${x.display} ${x.general || ''}，地盘=${x.earth || x.branch}，五行=${x.element}${x.isEmpty ? '，旬空' : ''}`
-  )
+  const full = (g) => GENERAL_FULL[g] || g || ''
+  const genOf = {}
+  lr.twelveGenerals.forEach((x) => { genOf[x.heaven] = x.general })
+  const plateLine = lr.heavenEarthPlate.map((x) => `${x.heaven}临${x.earth}${genOf[x.heaven] ? `（${full(genOf[x.heaven])}）` : ''}`).join('　')
+  const lessonLine = lr.fourLessons.map((x) => `${x.name} ${x.subject}上${x.upper}${x.general ? full(x.general) : ''}（${x.relation}）`).join('　')
+  const transLine = lr.threeTransmissions.map((x) => `${x.name.charAt(0)} ${x.display} ${x.sixRelative} ${full(x.general)}`).join('　')
+  const solar = cal.trueSolarTime ? `（真太阳时 ${String(cal.trueSolarTime).split(' ').pop()}，东经${cal.longitude.toFixed(2)}°）` : ''
+  const mark = (on) => (on ? '（覆写）' : '')
   return [
-    '【六壬排盘】',
-    `备注：${question || '[暂未填写]'}`,
-    `北京时间：${cal.solar}`,
-    `真太阳时：${cal.trueSolarTime ? cal.trueSolarTime + '　东经' + cal.longitude.toFixed(2) + '°' : '无法获取'}`,
-    '',
-    '【时间信息】',
-    `农历：${cal.lunar}`,
+    '大六壬',
+    `北京时间：${cal.solar}${solar}`,
     `干支：${cal.ganzhi}`,
-    `中气：${cal.jieqiPrev}；${cal.jieqiNext}`,
-    '',
-    '【排盘信息】',
-    `月将：${lr.monthGeneral}将（${lr.monthGeneralOverridden ? '覆写' : '系统'}）`,
-    `占时：${lr.hourBranch}时${lr.hourBranchOverridden ? '（覆写）' : ''}`,
-    `贵人：${lr.nobleMode} ${lr.nobleBranch}，落地盘 ${lr.nobleEarth}${lr.nobleModeOverridden ? '（覆写）' : ''}`,
-    `旬遁：${lr.xun}旬，${lr.emptyBranches}空`,
-    `日柱遁干：${hidden}`,
+    `月将：${lr.monthGeneral}将${mark(lr.monthGeneralOverridden)}　占时：${lr.hourBranch}时${mark(lr.hourBranchOverridden)}　贵人：${lr.nobleMode} ${lr.nobleBranch}，落地盘 ${lr.nobleEarth}${mark(lr.nobleModeOverridden)}`,
+    `旬空：${lr.xun}旬，${lr.emptyBranches}空`,
     `课体：${lr.courseTypes.length ? lr.courseTypes.join('、') : '未识别'}`,
-    '',
-    '【天地盘】',
-    '天盘/地盘：' + plateLine,
-    '',
-    '【十二天将】',
-    genLine,
-    '',
-    '【四课】',
-    ...lessonLines,
-    '',
-    '【三传】',
-    ...transLines,
-  ].join('\n')
+    `天地盘：${plateLine}`,
+    `四课：${lessonLine}`,
+    `三传：${transLine}`,
+    question ? `备注：${question}` : '',
+  ].filter(Boolean).join('\n')
 }
 
 // ── Main Entry ────────────────────────────────────────────────────────────────
@@ -10268,7 +10242,7 @@ function performLiuren(params) {
   return data
 }
 
-module.exports = { performLiuren }
+module.exports = { performLiuren, buildReport }
 
 }
 defs["utils/xiaoliuren.js"] = function (module, exports, require) {
