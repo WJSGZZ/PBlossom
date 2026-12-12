@@ -379,7 +379,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
      动画必须交给实际可见的按钮与已展开面板，沿用其他表单块的时长和延迟。 */
   .page-enter .form-swap > .panel:has(.reveal-block) > .row,
   .page-enter .form-swap > .panel:has(.reveal-block) > .reveal-block-open {
-    animation: page-in 0.42s var(--ease) 0.06s backwards;
+    animation: page-in 0.36s var(--ease) 0.08s backwards;
   }
   /* 底色跟主题色走，与切换框里选中的那一格一样 */
   @media (hover: hover) { .form-swap > .panel:has(.reveal-block) > .row:hover { background: rgba(var(--accent-rgb), 0.08); } }

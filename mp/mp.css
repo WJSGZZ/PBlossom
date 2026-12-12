@@ -475,13 +475,14 @@
   height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: height 0.38s var(--ease), opacity 0.2s var(--fade);
+  /* 收起比展开快：内容 0.14 秒先淡掉，高度 0.32 秒收拢（苹果、谷歌都让离开的东西走得更快，Xik 2026-12-12） */
+  transition: height 0.32s var(--ease), opacity 0.14s var(--fade);
 }
 
 /* 高度由脚本按内容实际高度写在 style 里：展开、收起都从第一帧就在动，不会先空走一段 */
 .reveal-block-open {
   opacity: 1;
-  transition: height 0.4s var(--ease), opacity 0.3s var(--fade) 0.05s;
+  transition: height 0.42s var(--ease), opacity 0.3s var(--fade) 0.06s;
 }
 
 /* ── 分段控件：玻璃底槽 + 一层淡淡主题色的选中块（与页签栏一致） ── */
@@ -2135,8 +2136,9 @@
 /* 展开：iOS 式的缓出曲线（起步快、收尾柔），文字稍晚一点淡入并轻轻落下；收起时文字先快速淡出 */
 .faq-answer {
   overflow: hidden;
-  transition: height 0.42s var(--ease);
+  transition: height 0.32s var(--ease);
 }
+.faq-item-open .faq-answer { transition-duration: 0.42s; }
 
 .faq-answer-inner {
   padding-bottom: calc(40 * var(--rpx));
@@ -2145,7 +2147,7 @@
   gap: calc(20 * var(--rpx));
   opacity: 0;
   transform: translateY(calc(-16 * var(--rpx)));
-  transition: opacity 0.18s var(--fade), transform 0.3s var(--ease);
+  transition: opacity 0.14s var(--fade), transform 0.28s var(--ease);
 }
 
 .faq-item-open .faq-answer-inner {
@@ -2453,14 +2455,15 @@
 /* ── 进入动画：由下方轻轻升起、淡入。不做模糊——毛玻璃卡片上的模糊动画非常吃力 ── */
 
 .reveal {
-  animation: rise 0.5s var(--ease) both;
+  animation: rise 0.44s var(--ease) both;
 }
 
-.r1 { animation-delay: 0.05s; }
-.r2 { animation-delay: 0.1s; }
-.r3 { animation-delay: 0.15s; }
-.r4 { animation-delay: 0.2s; }
-.r5 { animation-delay: 0.25s; }
+/* 结果页卡片依次进场，间隔 0.04 秒：看得出先后，又不让最后一张等太久 */
+.r1 { animation-delay: 0.04s; }
+.r2 { animation-delay: 0.08s; }
+.r3 { animation-delay: 0.12s; }
+.r4 { animation-delay: 0.16s; }
+.r5 { animation-delay: 0.2s; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(calc(28 * var(--rpx))); }
@@ -2486,26 +2489,27 @@
 .page-enter .history-list > .empty,
 .page-enter .history-list > .list-foot {
   animation-name: page-in;
-  animation-duration: 0.42s;
+  /* 节奏收紧（Xik 2026-12-12）：0.36 秒、三档间隔 0.04 秒，整页 0.44 秒内到位，跟手而不拖 */
+  animation-duration: 0.36s;
   animation-timing-function: var(--ease);
   animation-fill-mode: backwards;
-  animation-delay: 0.06s;
+  animation-delay: 0.04s;
 }
 /* 标题先出来，其余稍后；结果页的卡片保留自己的 .reveal 升起 */
 .page-enter > .stack > .page-header,
 .page-enter > .history-head > .page-header { animation-delay: 0s; }
 .page-enter .form-swap > .swap-item,
-.page-enter .swap-slide > .tile { animation-delay: 0.12s; }
-.page-enter > .stack > .reveal { animation-name: rise; animation-duration: 0.5s; animation-fill-mode: both; }
-.page-enter > .stack > .r1 { animation-delay: 0.05s; }
-.page-enter > .stack > .r2 { animation-delay: 0.1s; }
-.page-enter > .stack > .r3 { animation-delay: 0.15s; }
-.page-enter > .stack > .r4 { animation-delay: 0.2s; }
-.page-enter > .stack > .r5 { animation-delay: 0.25s; }
+.page-enter .swap-slide > .tile { animation-delay: 0.08s; }
+.page-enter > .stack > .reveal { animation-name: rise; animation-duration: 0.44s; animation-fill-mode: both; }
+.page-enter > .stack > .r1 { animation-delay: 0.04s; }
+.page-enter > .stack > .r2 { animation-delay: 0.08s; }
+.page-enter > .stack > .r3 { animation-delay: 0.12s; }
+.page-enter > .stack > .r4 { animation-delay: 0.16s; }
+.page-enter > .stack > .r5 { animation-delay: 0.2s; }
 .page-enter > .stack > .r0 { animation-delay: 0s; }
 
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(calc(24 * var(--rpx))); }
+  from { opacity: 0; transform: translateY(calc(20 * var(--rpx))); }
   to { opacity: 1; transform: none; }
 }
 
@@ -2613,9 +2617,13 @@
   height: 0;
   overflow: hidden;
   margin-top: calc(-36 * var(--rpx));
-  transition: height 0.38s var(--ease);
+  transition: height 0.32s var(--ease);
 }
-.filter-block .tag-chip { opacity: 0; transition: opacity 0.2s var(--fade), background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade); }
+.filter-block-open { transition-duration: 0.42s; }
+/* 行首小字和胶囊一起淡入淡出，不再被高度硬生生切掉 */
+.filter-block .filter-key { opacity: 0; transition: opacity 0.14s var(--fade); }
+.filter-block-open .filter-key { opacity: 1; transition: opacity 0.3s var(--fade) 0.05s; }
+.filter-block .tag-chip { opacity: 0; transition: opacity 0.14s var(--fade), background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade); }
 .filter-block-open .tag-chip { opacity: 1; transition: opacity 0.3s var(--fade) 0.05s, background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade); }
 .filter-chips { padding-top: calc(44 * var(--rpx)); padding-bottom: calc(4 * var(--rpx)); } /* 下面留一点，胶囊下边不贴着裁切线 */
 .filter-row { display: flex; align-items: flex-start; }
