@@ -623,12 +623,13 @@
       return exportResultImage.apply(page, args)
     }
     // 网页上还能把这一卦存成 .txt（内容与“复制文字”相同，可以再从文件导入）
-    // 菜单项与小程序一致（复制文字、复制 PBC、导出图片），再加网页专有的下载记录、复制链接；
+    // 菜单项与小程序一致（复制 PBC、复制文字、导出图片），再加网页专有的下载记录、复制链接；
     // 还没存进往昔的结果没有 PBC，就不显示这一项（同小程序）
     page.openResultMenu = () => {
-      const actions = page.aiPromptKind() ? [['复制给 AI', () => page.copyForAi()]] : []
+      // 「复制给 AI」交给结果页右上角的 Ask AI 按钮，菜单里不再重复（Xik 2026-12-12）
+      // 复制 PBC 放在复制文字上面（Xik 2026-12-12）
+      const actions = page.getCurrentCastRecord() ? [['复制 PBC', () => page.copyCastCode()]] : []
       actions.push(['复制文字', () => page.copyResult()])
-      if (page.getCurrentCastRecord()) actions.push(['复制 PBC', () => page.copyCastCode()])
       actions.push([host ? '保存记录' : '下载记录', () => downloadCurrentResult()])
       actions.push(['导出图片', () => page.exportResultImage()])
       // 分享链接：手机上交给系统分享面板（微信、信息、备忘录……），对方打开就是这一卦；

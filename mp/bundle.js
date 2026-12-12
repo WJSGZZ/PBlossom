@@ -1530,9 +1530,10 @@ Page({
     // PBC（PBCode，卦码，docs/cast-code-spec.md）：只给一种，就是完整的——卦本身连同问事、标签、应验（Xik 2026-12-10：两种容易混）
     const record = this.getCurrentCastRecord()
     const cast = record ? (() => { try { return castCode.fromRecord(record) } catch (err) { return null } })() : null
-    const actions = this.aiPromptKind() ? [['复制给 AI', () => this.copyForAi()]] : []
+    // 「复制给 AI」不再放菜单里：结果页右上角的 Ask AI 按钮做的是同一件事（Xik 2026-12-12）
+    // 复制 PBC 放在复制文字上面（Xik 2026-12-12）
+    const actions = cast ? [['复制 PBC', () => this.copyCastCode()]] : []
     actions.push(['复制文字', () => this.copyResult()])
-    if (cast) actions.push(['复制 PBC', () => this.copyCastCode()])
     actions.push(['导出图片', () => this.exportResultImage()])
     wx.showActionSheet({
       itemList: actions.map(a => a[0]),
@@ -5136,7 +5137,7 @@ const FAQ_DATA = [
     "question": "【新手】如何看「梅花」？",
     "answer": [
       "---注意：切勿过分相信AI解读！---",
-      "点击结果页右上角的「…」，选择「复制给 AI」，提示词和这一卦的文字会一起复制好。",
+      "点击结果页右上角的「Ask AI」，提示词和这一卦的文字会一起复制好。",
       "打开 AI，粘贴，在最后一行按提示写清你想问的事，然后发送。",
       "写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
     ]
@@ -5166,7 +5167,7 @@ const FAQ_DATA = [
       "---注意：切勿过分相信AI解读！---",
       "这是测试版：大部分情况已核对无误，个别排法仍可能有出入。",
       "在「今朝」页切换到「六壬」，打开「真太阳时」完成校准，然后点击「开始」。",
-      "点击结果页右上角的「…」，选择「复制给 AI」，提示词和这一卦的文字会一起复制好。",
+      "点击结果页右上角的「Ask AI」，提示词和这一卦的文字会一起复制好。",
       "打开 AI，粘贴，在最后一行按提示写清你想问的事，然后发送。",
       "写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
     ]
