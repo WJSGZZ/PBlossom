@@ -500,7 +500,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* ── 动效：网页上原本硬切的地方补上柔和的过渡 ──
    时长 0.2～0.45 秒，缓出曲线与小程序一致（--ease）；系统开启“减少动态效果”时全部省掉 */
 /* 切换页面时各块依次升起淡入，写在小程序里（.page-enter）；结果页的返回栏在网页上单独淡入 */
-.result-bar { animation: web-fade-in 0.3s var(--fade, ease) both; }
+/* 填充只用 backwards，不用 both：动画结束后若还“保持着”透明度动画，Chromium 会把返回栏当成背后模糊的边界，
+   里面的玻璃按钮只能模糊栏内的东西，页面上滚过去的字就清清楚楚地透出来（Xik 2026-12-12 发现，实测去掉保持即恢复磨砂） */
+.result-bar { animation: web-fade-in 0.3s var(--fade, ease) backwards; }
 @keyframes web-fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* 翻月份的滑入写在小程序里（.month-in） */
 /* 按下、松开、悬停都缓一下，而不是一下子跳过去 */
