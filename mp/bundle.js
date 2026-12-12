@@ -1472,7 +1472,7 @@ Page({
       node.width = Math.round(width * dpr)
       node.height = Math.round(height * dpr)
       const ctx = node.getContext('2d')
-      // 画布四周比按钮各大 24rpx（留给下边缘的波浪和晕），按钮高 64rpx，所以画布高 112rpx：边距 = 画布高的 24/112（小程序、网页都成立）
+      // 画布四周比按钮各大 24rpx（留给光晕），按钮高 64rpx，所以画布高 112rpx：边距 = 画布高的 24/112（小程序、网页都成立）
       const m = height * 24 / 112
       const box = { x: m, y: m, w: width - 2 * m, h: height - 2 * m }
       const raf = node.requestAnimationFrame ? (f) => node.requestAnimationFrame(f) : (f) => requestAnimationFrame(f)
@@ -5249,55 +5249,22 @@ module.exports = AI_PROMPTS
 
 }
 defs["utils/ai-glint.js"] = function (module, exports, require) {
-// 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种，并要求下边缘加大一点的不规则波动）。
+// 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种；下边缘的心跳脉冲试过后又去掉了）。
 //
-// 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）；
-// 光经过下边缘时，像心电图一样跳一下（平线上一根尖峰和前后的小起伏）：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每次跳三下，位置、高低每圈不一样。
+// 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）。
 // 按钮本身的玻璃底和细边框由样式画（.ai-pill），这里只画光束。
 // 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 
 const PERIOD = 5000 // 光束绕一圈的毫秒数（匀速；Xik 2026-12-12 嫌 3 秒太快）
 const TAIL = 0.36 // 尾巴占整圈的比例
-const WAVE = 0.24 // 心跳尖峰的高度（占按钮高度）
-
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
-// 下边缘某处（t：从左到右 0~1）偏离直线多少像素：像心电图（Xik 2026-12-12：不要曲线，要心跳那样的脉冲，数量多一点）。
-// 平时是平的；光每经过一次，下边缘跳 BEATS 下。每一下：小鼓包（P），向里一小下（Q），向外一根尖峰（R），
-// 紧接着向里反冲（S），再一个缓一点的鼓包（T）。向外（往下）为正。
-// 每一下的位置在均分点附近错开一点、高低也不同（按圈数伪随机），所以不机械、每圈不一样；
-// now 是光头经过这点的时刻，一点的形状定下后就不再变
-const BEATS = 3
-const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s))
-const rand = (n) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v) }
-// 一次心跳（Xik 2026-12-12：一次跳动要有一上一下两个脉冲，像真的心跳）：
-// 心电图的主波 QRS 本来就是一根高的 R 波紧跟一个反向的 S 波；这里 S 取 R 的六成（比真实的更明显，小按钮上才看得清）
-function beat(d) {
-  return 0.12 * gauss(d + 0.16, 0.028) // P：小鼓包
-    - 0.1 * gauss(d + 0.04, 0.01) // Q：向里一小下
-    + 1.0 * gauss(d + 0.01, 0.013) // R：向外的尖峰
-    - 0.62 * gauss(d - 0.03, 0.013) // S：紧接着向里的反冲
-    + 0.2 * gauss(d - 0.17, 0.038) // T：缓一点的鼓包
-}
-function waveOffset(t, h, now) {
-  const lap = Math.floor(now / PERIOD)
-  let v = 0
-  for (let i = 0; i < BEATS; i++) {
-    const c = (i + 0.5) / BEATS + (rand(lap * 7 + i) - 0.5) * 0.1 // 这一下跳在哪
-    const amp = 0.65 + 0.35 * rand(lap * 7 + i + 0.37) // 这一下跳多高（每下都是一上一下，方向一致，像真的心跳）
-    v += amp * beat((t - c) / 0.5) // 一下占的宽度收窄到一半，三下才放得下
-  }
-  return WAVE * h * v * smooth(0, 0.03, t) * smooth(0, 0.03, 1 - t) // 两端回到 0，接上圆弧
-}
-
 // 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点。
-// 每点带 u：此刻落后光头多远（按没起伏时的路程算）。
-// 下边缘像心跳图（Xik 2026-12-12：虚影不该一直变）：某点的起伏在光头经过它的那一刻就定下来，之后形状不变、只随尾巴变淡；
-// 每次经过的时刻不同，所以每一圈画出来的波形都不一样
+// 每点带 u：此刻落后光头多远。
 function outline(box, now) {
   const { x, y, w, h } = box
   const r = h / 2
@@ -5306,9 +5273,9 @@ function outline(box, now) {
   const rx = x + w - r
   const mid = x + w / 2
   const pts = []
-  const line = (xa, xb, yy, bottom) => {
-    const n = Math.max(2, Math.round(Math.abs(xb - xa) * (bottom ? 3 : 1))) // 下边缘采得密一点，尖峰才尖
-    for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy, bottom })
+  const line = (xa, xb, yy) => {
+    const n = Math.max(2, Math.round(Math.abs(xb - xa)))
+    for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy })
   }
   const arc = (cx, a0, a1) => {
     const n = Math.max(8, Math.round(Math.PI * r))
@@ -5317,11 +5284,11 @@ function outline(box, now) {
       pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) })
     }
   }
-  line(mid, lx, y, false)
+  line(mid, lx, y)
   arc(lx, 1.5 * Math.PI, 0.5 * Math.PI)
-  line(lx, rx, y + h, true)
+  line(lx, rx, y + h)
   arc(rx, 0.5 * Math.PI, -0.5 * Math.PI)
-  line(rx, mid, y, false)
+  line(rx, mid, y)
   pts.push({ x: pts[0].x, y: pts[0].y })
   let cum = 0
   for (let i = 0; i < pts.length; i++) {
@@ -5330,14 +5297,7 @@ function outline(box, now) {
   }
   const L = cum
   const head = ((now % PERIOD) / PERIOD) * L
-  for (const p of pts) {
-    p.u = (((head - p.s) % L) + L) % L
-    if (p.bottom) {
-      const passed = now - (p.u / L) * PERIOD // 光头经过这一点的时刻
-      p.flatY = p.y
-      p.y += waveOffset((p.x - lx) / (rx - lx), h, passed)
-    }
-  }
+  for (const p of pts) p.u = (((head - p.s) % L) + L) % L
   pts.L = L
   return pts
 }
@@ -5364,24 +5324,22 @@ function drawFrame(ctx, box, now, palette) {
   }
   ctx.lineCap = 'butt'
   ctx.lineJoin = 'round'
-  // flat：宽晕沿没跳动的直线走——尖峰上套宽晕会叠成一团一团的污点（实测），尖峰只用细线画，干净
-  const yOf = (p, flat) => (flat && p.flatY !== undefined ? p.flatY : p.y)
-  const pass = (width, alpha, flat) => {
+  const pass = (width, alpha) => {
     ctx.lineWidth = width
     for (const sg of segs) {
       ctx.strokeStyle = rgba(sg.c, sg.a * alpha)
       ctx.beginPath()
-      ctx.moveTo(pts[sg.k].x, yOf(pts[sg.k], flat))
-      for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, yOf(pts[q], flat))
+      ctx.moveTo(pts[sg.k].x, pts[sg.k].y)
+      for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, pts[q].y)
       ctx.stroke()
     }
   }
-  pass(box.h * 0.22, 0.12, true)
-  pass(box.h * 0.094, 0.22, true)
+  pass(box.h * 0.22, 0.12)
+  pass(box.h * 0.094, 0.22)
   pass(Math.max(1, box.h * 0.047), 1)
 }
 
-module.exports = { PERIOD, WAVE, BEATS, waveOffset, outline, drawFrame }
+module.exports = { PERIOD, outline, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {

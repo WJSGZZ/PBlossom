@@ -2381,9 +2381,8 @@
 }
 /* 气泡图标下面带个小尾巴：整枚居中时气泡本身偏高，下移 calc(3 * var(--rpx)) 让气泡和字对齐，尾巴像下伸笔画一样垂在下面（实测） */
 .ai-pill .icon { width: calc(32 * var(--rpx)); height: calc(32 * var(--rpx)); background: var(--ink); transition: background-color 0.2s var(--fade); position: relative; top: calc(3 * var(--rpx)); }
-/* 边上的流光（Xik 2026-12-12，第三版）：一整圈主题色的线，最亮处逆时针匀速绕行，下边缘是一条不规则的正弦波浪。
-   整圈都画、亮度沿线渐变（下边缘一直是会变形的波浪，所以不再另垫一圈直边细线）。
-   路径和画法见 utils/ai-glint.js，逐帧画在 .ai-glint 这块画布上（比按钮四周各大 calc(24 * var(--rpx))，留给波浪和晕）；颜色取主题色 */
+/* 边框光束（Xik 2026-12-12）：一束主题色的光沿按钮边框逆时针匀速绕行，拖一段渐淡的尾巴。
+   路径和画法见 utils/ai-glint.js，逐帧画在 .ai-glint 这块画布上（比按钮四周各大 calc(24 * var(--rpx))，留给光晕）；颜色取主题色 */
 .ai-pill { position: relative; }
 .ai-glint {
   position: absolute;
