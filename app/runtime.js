@@ -31,6 +31,9 @@
     if (app) el.style.setProperty('--accent-rgb', getComputedStyle(app).getPropertyValue('--accent-rgb'))
     el.innerHTML = html
     document.body.appendChild(el)
+    // 先逼浏览器把初始样式（透明、上移）算出来，再加 on：只靠隔一帧，有的浏览器（手机上尤其）来不及算初始样式，
+    // 气泡就没有落下、淡入，直接出现（Xik 2026-12-12 发现顶部提示没动画）
+    el.getBoundingClientRect()
     requestAnimationFrame(() => el.classList.add('on'))
     return el
   }
