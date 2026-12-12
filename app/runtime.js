@@ -113,9 +113,11 @@
     const exportUp = p('M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v4.4a2.1 2.1 0 0 0 2.1 2.1h9.8a2.1 2.1 0 0 0 2.1-2.1V13')
     const file = p('M13.5 3.5H7.1A2.1 2.1 0 0 0 5 5.6v12.8a2.1 2.1 0 0 0 2.1 2.1h9.8a2.1 2.1 0 0 0 2.1-2.1V8.5z') + p('M13.5 3.5v5h5M12 11.5v6M9.5 15l2.5 2.5 2.5-2.5')
     const clip = '<rect x="5" y="5" width="14" height="15.5" rx="2.6"/><rect x="9" y="3" width="6" height="4" rx="1.4"/>' + p('M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5')
+    // 复制给 AI：对话气泡
+    const ai = p('M5 6.6A2.1 2.1 0 0 1 7.1 4.5h9.8A2.1 2.1 0 0 1 19 6.6v7.3a2.1 2.1 0 0 1-2.1 2.1H11l-4 3.5V16h0a2.1 2.1 0 0 1-2-2.1z') + p('M9 9.5h6M9 12.5h4')
     const link = p('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1') + p('M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')
     return {
-      '复制文字': text, '复制 PBC': code, '复制全部 PBC': copy, '导出图片': image, '分享图片': image,
+      '复制给 AI': ai, '复制文字': text, '复制 PBC': code, '复制全部 PBC': copy, '导出图片': image, '分享图片': image,
       '下载记录': download, '保存记录': download, '导出全部记录': exportUp,
       '从文件导入': file, '从剪贴板导入': clip, '分享链接': link,
     }
@@ -614,7 +616,8 @@
     // 菜单项与小程序一致（复制文字、复制 PBC、导出图片），再加网页专有的下载记录、复制链接；
     // 还没存进往昔的结果没有 PBC，就不显示这一项（同小程序）
     page.openResultMenu = () => {
-      const actions = [['复制文字', () => page.copyResult()]]
+      const actions = page.aiPromptKind() ? [['复制给 AI', () => page.copyForAi()]] : []
+      actions.push(['复制文字', () => page.copyResult()])
       if (page.getCurrentCastRecord()) actions.push(['复制 PBC', () => page.copyCastCode()])
       actions.push([host ? '保存记录' : '下载记录', () => downloadCurrentResult()])
       actions.push(['导出图片', () => page.exportResultImage()])

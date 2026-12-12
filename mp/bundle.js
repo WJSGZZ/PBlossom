@@ -154,6 +154,7 @@ const CALC_LABELS = ['上', '下', '动']  // 3.3.3 审核被拒后由上卦、�
 const features = require('../../utils/features.js')
 // webOnly 的条目只在网页出现（如梅花结论与应期的说明，小程序暂不出这两块）
 const FAQ_SOURCE = require('../../data/faq.js').filter((item) => features.SHOW_VERDICT || !item.webOnly)
+const AI_PROMPTS = require('../../data/ai-prompts.js')
 const { buildLiurenDisplayData } = require('../../utils/liuren-display.js')
 const { makeGanzhiParts } = require('../../utils/elements.js')
 const shareUtils = require('../../utils/share.js')
@@ -1442,11 +1443,30 @@ Page({
     else this.copyCurrentResult()
   },
 
+  // 复制给 AI（Xik 2026-12-12）：App 不内置 AI，就把提示词（data/ai-prompts.js）和这一卦的文字拼成一段，一次复制，
+  // 粘到 AI 对话框里就能发，不用两头来回复制。只有梅花、六壬有提示词；小六壬没有，不显示这一项
+  aiPromptKind() {
+    if (this.data.xlrMode) return ''
+    if (this.data.liurenMode) return this.data.liurenResult ? 'liuren' : ''
+    return this.data.currentResult ? 'meihua' : ''
+  },
+
+  copyForAi() {
+    const kind = this.aiPromptKind()
+    if (!AI_PROMPTS[kind]) return
+    const prompt = AI_PROMPTS[kind].slice()
+    const last = prompt.pop() // “我的问题、当前进展和处境：（填写）”，放到最后，粘过去接着写就行
+    const text = kind === 'liuren' ? this._liurenReportText() : this._meihuaReportText()
+    if (!text.trim()) return
+    wx.setClipboardData({ data: `${prompt.join('\n')}\n\n${text.trim()}\n\n${last}`, success: () => this.showCopiedToast('已复制') })
+  },
+
   openResultMenu() {
     // PBC（PBCode，卦码，docs/cast-code-spec.md）：只给一种，就是完整的——卦本身连同问事、标签、应验（Xik 2026-12-10：两种容易混）
     const record = this.getCurrentCastRecord()
     const cast = record ? (() => { try { return castCode.fromRecord(record) } catch (err) { return null } })() : null
-    const actions = [['复制文字', () => this.copyResult()]]
+    const actions = this.aiPromptKind() ? [['复制给 AI', () => this.copyForAi()]] : []
+    actions.push(['复制文字', () => this.copyResult()])
     if (cast) actions.push(['复制 PBC', () => this.copyCastCode()])
     actions.push(['导出图片', () => this.exportResultImage()])
     wx.showActionSheet({
@@ -2373,11 +2393,14 @@ Page({
     })
   },
 
+  _meihuaReportText() {
+    return loadDivinationUtils().decorateResult(this.data.currentResult).reportText || ''
+  },
+
   copyCurrentResult() {
     if (!this.data.currentResult) return
-    const currentResult = loadDivinationUtils().decorateResult(this.data.currentResult)
     wx.setClipboardData({
-      data: currentResult.reportText,
+      data: this._meihuaReportText(),
       success: () => this.showCopiedToast('结果已复制'),
     })
   },
@@ -3865,13 +3888,17 @@ Page({
     }
   },
 
-  copyLiurenResult() {
-    if (!this.data.liurenResult) return
-    // 每次按当前格式重新生成：旧记录里存的是旧的长格式，备注改过也以现在的为准
+  // 每次按当前格式重新生成：旧记录里存的是旧的长格式，备注改过也以现在的为准
+  _liurenReportText() {
     const r = this.data.liurenResult
     let text = r.reportText || ''
     try { if (r.calendar && r.liuren) text = loadLiurenUtils().buildReport(r) } catch (err) { /* 生成不了就用存下的那份 */ }
-    wx.setClipboardData({ data: text, success: () => this.showCopiedToast('结果已复制') })
+    return text
+  },
+
+  copyLiurenResult() {
+    if (!this.data.liurenResult) return
+    wx.setClipboardData({ data: this._liurenReportText(), success: () => this.showCopiedToast('结果已复制') })
   },
 
   // ── FAQ ───────────────────────────────────────────────────────────────────
@@ -5044,18 +5071,9 @@ const FAQ_DATA = [
     "question": "【新手】如何看「梅花」？",
     "answer": [
       "---注意：切勿过分相信AI解读！---",
-      "点击结果页右上角的「…」，选择「复制文字」，把结果文本和下面的提示词一起发给 AI。",
-      "--------",
-      "请按梅花易数分析我贴出的 PBlossom 排盘。若缺少明确问题、事情阶段或我的处境，先问最多 3 个关键问题，再解卦。",
-      "1. 核对数字、开始时间、本卦、动爻、互卦和变卦；有矛盾先指出，不擅改原盘。",
-      "2. 指出不动的经卦为体、动爻所在经卦为用，解释体用生克。数字卦先看体用，再用月令校准体、用及生克体之卦的旺衰；月令用于判断生克力度，不单独下结论。",
-      "3. 按本卦→变卦→互卦展开：本卦看当前，变卦看后势，互卦补中间过程。互卦上下经卦分别参照本卦体卦看作用，不机械沿用软件标出的互卦体用。",
-      "4. 以本卦动爻辞辅助解释具体情境，引用时核实原文、给白话译意并联系所问；不凭卦名字面断事。互、变同位爻辞如有必要再看，注明是参考，不当作新的动爻。",
-      "5. 先回答所问的主要倾向，再给关键证据、最强反证、结论会改变的条件及 2～3 条建议。应期结合事情的现实尺度、生克、卦气与动静；说明推法，不只凭变卦或卦数硬定日期，证据不足时给宽窗口或明确不能定时。",
-      "用简明中文，术语随文解释；区分已知事实、传统推断与不确定处，不为迎合经历改断，不编造引文或保证结果。",
-      "我的问题、当前进展和处境：（填写）",
-      "--------",
-      "在提示词最后写上你想问的事和近况，写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
+      "点击结果页右上角的「…」，选择「复制给 AI」，提示词和这一卦的文字会一起复制好。",
+      "打开 AI，粘贴，在最后一行写上你想问的事和近况，然后发送。",
+      "写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
     ]
   },
   {
@@ -5083,17 +5101,9 @@ const FAQ_DATA = [
       "---注意：切勿过分相信AI解读！---",
       "这是测试版：大部分情况已核对无误，个别排法仍可能有出入。",
       "在「今朝」页切换到「六壬」，打开「真太阳时」完成校准，然后点击「开始」。",
-      "点击结果页右上角的「…」，选择「复制文字」，把结果文本和下面的提示词一起发给 AI。",
-      "--------",
-      "请按大六壬分析我贴出的 PBlossom 排盘。先明确所问的一件事、当前进展和我的处境；不足时先问最多 3 个关键问题。",
-      "1. 核对日干支、月将、占时、贵人、旬空及四课三传。若有矛盾或排法分歧，说明位置和采用的口径，不擅改原盘。",
-      "2. 说明取三传、发用的实际依据；结合四课、日干日支及问事类神分析主客关系。交代为什么这样定位我方、对方和事情，不把某个天将或课名直接当成结论。",
-      "3. 沿初、中、末传梳理起因、变化与后势，结合生克、六亲、天将、旺衰、空亡等实际参与判断的证据，说明关键阻力、助力及相反信号的权重。不因单一符号就断破财、疾病或人物品德。",
-      "4. 先回答所问，给主判断、最强反证、成立条件和 2～3 条建议。应期交代推法、触发条件与现实时间尺度；证据不足就给宽窗口或说明无法确定，不硬凑日期。",
-      "用简明中文，术语随文解释；不确定的规则或引文先核查，无法核实就说明。区分事实、传统推断与不确定处，不作绝对保证。",
-      "我的问题、当前进展和处境：（填写）",
-      "--------",
-      "在提示词最后写上你想问的事和近况，写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
+      "点击结果页右上角的「…」，选择「复制给 AI」，提示词和这一卦的文字会一起复制好。",
+      "打开 AI，粘贴，在最后一行写上你想问的事和近况，然后发送。",
+      "写得越具体，解读越有针对性。也可以同时问两三个 AI，对照着看。"
     ]
   },
   {
@@ -5134,6 +5144,34 @@ const FAQ_DATA = [
 ]
 
 module.exports = FAQ_DATA
+
+}
+defs["data/ai-prompts.js"] = function (module, exports, require) {
+// 「复制给 AI」用的提示词（2026-12-12 从常见问题挪到这里，常见问题只讲怎么用）。
+// 复制出来是：提示词（最后一行除外）→ 空一行 → 这一卦的文字 → 空一行 → 最后一行（留给用户写近况）
+const AI_PROMPTS = {
+  "meihua": [
+    "请按梅花易数分析我贴出的 PBlossom 排盘。若缺少明确问题、事情阶段或我的处境，先问最多 3 个关键问题，再解卦。",
+    "1. 核对数字、开始时间、本卦、动爻、互卦和变卦；有矛盾先指出，不擅改原盘。",
+    "2. 指出不动的经卦为体、动爻所在经卦为用，解释体用生克。数字卦先看体用，再用月令校准体、用及生克体之卦的旺衰；月令用于判断生克力度，不单独下结论。",
+    "3. 按本卦→变卦→互卦展开：本卦看当前，变卦看后势，互卦补中间过程。互卦上下经卦分别参照本卦体卦看作用，不机械沿用软件标出的互卦体用。",
+    "4. 以本卦动爻辞辅助解释具体情境，引用时核实原文、给白话译意并联系所问；不凭卦名字面断事。互、变同位爻辞如有必要再看，注明是参考，不当作新的动爻。",
+    "5. 先回答所问的主要倾向，再给关键证据、最强反证、结论会改变的条件及 2～3 条建议。应期结合事情的现实尺度、生克、卦气与动静；说明推法，不只凭变卦或卦数硬定日期，证据不足时给宽窗口或明确不能定时。",
+    "用简明中文，术语随文解释；区分已知事实、传统推断与不确定处，不为迎合经历改断，不编造引文或保证结果。",
+    "我的问题、当前进展和处境：（填写）"
+  ],
+  "liuren": [
+    "请按大六壬分析我贴出的 PBlossom 排盘。先明确所问的一件事、当前进展和我的处境；不足时先问最多 3 个关键问题。",
+    "1. 核对日干支、月将、占时、贵人、旬空及四课三传。若有矛盾或排法分歧，说明位置和采用的口径，不擅改原盘。",
+    "2. 说明取三传、发用的实际依据；结合四课、日干日支及问事类神分析主客关系。交代为什么这样定位我方、对方和事情，不把某个天将或课名直接当成结论。",
+    "3. 沿初、中、末传梳理起因、变化与后势，结合生克、六亲、天将、旺衰、空亡等实际参与判断的证据，说明关键阻力、助力及相反信号的权重。不因单一符号就断破财、疾病或人物品德。",
+    "4. 先回答所问，给主判断、最强反证、成立条件和 2～3 条建议。应期交代推法、触发条件与现实时间尺度；证据不足就给宽窗口或说明无法确定，不硬凑日期。",
+    "用简明中文，术语随文解释；不确定的规则或引文先核查，无法核实就说明。区分事实、传统推断与不确定处，不作绝对保证。",
+    "我的问题、当前进展和处境：（填写）"
+  ]
+}
+
+module.exports = AI_PROMPTS
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
