@@ -35,9 +35,14 @@
   --accent-rgb: 18, 18, 17;
   /* 标题、彩色小字用的主题色（目前与主题色相同，单独留一个变量便于以后调整） */
   --accent-text: #121211;
-  /* 全部动画只用这两条曲线：移动用 iOS 式缓出，小幅弹出用轻微回弹 */
+  /* 动效（Xik 2026-12-12 按苹果、谷歌的做法统一）：
+     移动用 iOS 式缓出 --ease；淡入淡出、颜色用 --fade（和移动一样先快后慢，原来的 ease 起步慢，淡入总比位移慢半拍）；
+     按下要快（--t-press），松开用 --pop 轻轻回弹，像手指放开后弹回原位 */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --pop: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --fade: cubic-bezier(0.2, 0, 0, 1);
+  --t-press: 0.1s;
+  --t-release: 0.5s;
 
   height: 100vh;
   position: relative;
@@ -269,6 +274,7 @@
 
 .card-press {
   opacity: 0.7;
+  transition: opacity var(--t-press) var(--fade);
 }
 
 .circle-btn {
@@ -283,7 +289,7 @@
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   backdrop-filter: blur(10px) saturate(140%);
   box-shadow: 0 calc(28 * var(--rpx)) calc(72 * var(--rpx)) var(--lg-lift), 0 calc(6 * var(--rpx)) calc(20 * var(--rpx)) var(--lg-drop);
-  transition: transform 0.22s var(--ease), opacity 0.22s ease;
+  transition: transform var(--t-release) var(--pop), opacity 0.3s var(--fade);
 }
 
 /* 圆按钮里的图标平时用墨色（深色模式下自动是近白）；主题色只留给“生效中”的状态（Xik 2026-12-10） */
@@ -291,12 +297,13 @@
   width: calc(32 * var(--rpx));
   height: calc(32 * var(--rpx));
   background: var(--ink);
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s var(--fade);
 }
 
 .circle-btn-press {
   transform: scale(0.92);
   opacity: 0.75;
+  transition-duration: var(--t-press);
 }
 
 /* ── 表单行（与 iOS 的分组列表一致） ── */
@@ -468,13 +475,13 @@
   height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: height 0.38s var(--ease), opacity 0.2s ease;
+  transition: height 0.38s var(--ease), opacity 0.2s var(--fade);
 }
 
 /* 高度由脚本按内容实际高度写在 style 里：展开、收起都从第一帧就在动，不会先空走一段 */
 .reveal-block-open {
   opacity: 1;
-  transition: height 0.4s var(--ease), opacity 0.3s ease 0.05s;
+  transition: height 0.4s var(--ease), opacity 0.3s var(--fade) 0.05s;
 }
 
 /* ── 分段控件：玻璃底槽 + 一层淡淡主题色的选中块（与页签栏一致） ── */
@@ -522,7 +529,7 @@
   font-size: calc(30 * var(--rpx));
   font-weight: 500;
   opacity: 0.72;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s var(--fade);
 }
 
 .seg-item-on {
@@ -563,12 +570,13 @@
   line-height: 1;
   font-weight: 600;
   box-shadow: 0 calc(16 * var(--rpx)) calc(40 * var(--rpx)) rgba(var(--accent-rgb), 0.22);
-  transition: transform 0.2s var(--ease), opacity 0.2s ease;
+  transition: transform var(--t-release) var(--pop), opacity 0.3s var(--fade);
 }
 
 .primary-btn-press {
   transform: scale(0.97);
   opacity: 0.88;
+  transition-duration: var(--t-press);
 }
 
 .app.dark .primary-btn { box-shadow: 0 calc(16 * var(--rpx)) calc(40 * var(--rpx)) rgba(0, 0, 0, 0.35); }
@@ -808,7 +816,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: filter 0.35s ease, opacity 0.35s ease;
+  transition: filter 0.35s var(--fade), opacity 0.35s var(--fade);
 }
 
 .hour-body-hidden {
@@ -825,7 +833,7 @@
   margin: calc(-22 * var(--rpx)) 0 0 calc(-22 * var(--rpx));
   background: var(--subtle);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s var(--fade);
   pointer-events: none;
 }
 
@@ -846,9 +854,9 @@
    用过渡而不是一次性动画，连点时从当前位置接着走，不会跳。
    淡入淡出做在每一块玻璃自己身上，不做在外层：外层半透明时，里面玻璃的模糊看不到后面的画面，结束时会突然跳一下；
    数字格的外层 .tiles 只负责平移（平移不影响玻璃），淡入淡出交给每个格子 */
-.swap-item { transition: opacity 0.2s ease, transform 0.36s var(--ease); }
+.swap-item { transition: opacity 0.2s var(--fade), transform 0.36s var(--ease); }
 .swap-slide { transition: transform 0.36s var(--ease); }
-.swap-slide > .tile { transition: opacity 0.2s ease, transform 0.35s var(--pop); }
+.swap-slide > .tile { transition: opacity 0.2s var(--fade), transform 0.35s var(--pop); }
 .swap-hide > .swap-item,
 .swap-hide > .swap-slide > .tile { opacity: 0; pointer-events: none; }
 .swap-hide-left > .swap-item,
@@ -1223,7 +1231,7 @@
 .yq-mark-past { opacity: 0.3; }
 
 /* 查看某一格（Xik 2026-12-10）：名次让位给这一格的数字；竖线与空心点用墨色，压在画布上面 */
-.yq-mark { transition: opacity 0.18s ease; }
+.yq-mark { transition: opacity 0.18s var(--fade); }
 .yq-plot-scrub .yq-mark { opacity: 0; }
 .yq-guide {
   position: absolute;
@@ -1700,7 +1708,7 @@
   height: calc(1 * var(--rpx));
   background: var(--hairline);
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s var(--fade);
 }
 
 .history-head-scrolled::after {
@@ -1724,11 +1732,12 @@
   display: flex;
   flex-direction: column;
   gap: calc(20 * var(--rpx));
-  transition: opacity 0.3s ease, transform 0.3s var(--ease);
+  transition: opacity 0.3s var(--fade), transform 0.3s var(--ease);
 }
 
 .history-row-press {
   opacity: 0.55;
+  transition-duration: var(--t-press);
 }
 
 .history-row-gone {
@@ -1786,7 +1795,7 @@
   width: calc(12 * var(--rpx));
   border-radius: calc(6 * var(--rpx));
   background: var(--ink);
-  transition: background-color 0.25s ease;
+  transition: background-color 0.25s var(--fade);
 }
 .acc-bar-0 { background: var(--wood); }
 .acc-bar-1 { background: var(--gold); }
@@ -1975,7 +1984,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.22s var(--fade), background-color 0.3s var(--fade);
 }
 
 .nav-btn .icon {
@@ -1986,6 +1995,7 @@
 
 .nav-btn-press {
   background: var(--fill);
+  transition-duration: var(--t-press);
 }
 
 .week-row,
@@ -2025,7 +2035,7 @@
   line-height: calc(68 * var(--rpx));
   color: var(--ink);
   font-size: calc(30 * var(--rpx));
-  transition: background 0.25s ease, color 0.25s ease;
+  transition: background 0.25s var(--fade), color 0.25s var(--fade);
 }
 
 /* 今天：字仍是墨色，格子垫一层淡淡的主题色 */
@@ -2135,13 +2145,13 @@
   gap: calc(20 * var(--rpx));
   opacity: 0;
   transform: translateY(calc(-16 * var(--rpx)));
-  transition: opacity 0.18s ease, transform 0.3s var(--ease);
+  transition: opacity 0.18s var(--fade), transform 0.3s var(--ease);
 }
 
 .faq-item-open .faq-answer-inner {
   opacity: 1;
   transform: none;
-  transition: opacity 0.32s ease 0.08s, transform 0.42s var(--ease) 0.04s;
+  transition: opacity 0.32s var(--fade) 0.08s, transform 0.42s var(--ease) 0.04s;
 }
 
 .faq-text {
@@ -2165,11 +2175,12 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s var(--fade);
 }
 
 .faq-contact-press {
   opacity: 0.5;
+  transition-duration: var(--t-press);
 }
 
 .faq-link {
@@ -2227,6 +2238,7 @@
 
 .prompt-copy-press {
   opacity: 0.5;
+  transition-duration: var(--t-press);
 }
 
 .prompt-text {
@@ -2259,7 +2271,7 @@
   height: calc(60 * var(--rpx));
   border-radius: 50%;
   box-shadow: 0 0 0 calc(4 * var(--rpx)) var(--paper), 0 0 0 calc(4 * var(--rpx)) transparent;
-  transition: box-shadow 0.25s ease;
+  transition: box-shadow 0.25s var(--fade);
 }
 
 /* 四时：五色晕染。里层比圆大一圈再模糊，圆的外边仍然清楚；里层慢慢小幅转动、平移，颜色像在原位游动 */
@@ -2296,6 +2308,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  transition: opacity 0.3s var(--fade);
 }
 
 /* 右边放项目标志（与 iOS 的 App 图标同一图形），代替原来的箭头 */
@@ -2394,7 +2407,7 @@
   width: calc(54 * var(--rpx));
   height: calc(54 * var(--rpx));
   background: var(--ink);
-  transition: background 0.25s ease;
+  transition: background 0.25s var(--fade);
 }
 
 .tab-on .tab-icon { background: var(--accent); }
@@ -2420,7 +2433,7 @@
   box-shadow: 0 calc(16 * var(--rpx)) calc(40 * var(--rpx)) var(--lg-lift), 0 calc(4 * var(--rpx)) calc(12 * var(--rpx)) var(--lg-drop);
   opacity: 0;
   transform: translate(-50%, calc(-24 * var(--rpx)));
-  transition: opacity 0.22s ease, transform 0.32s var(--ease);
+  transition: opacity 0.22s var(--fade), transform 0.32s var(--ease);
   pointer-events: none;
 }
 .app.dark .mp-toast { background: linear-gradient(135deg, rgba(72, 72, 68, 0.72), rgba(40, 40, 38, 0.6)); }
@@ -2586,7 +2599,7 @@
   background: var(--accent);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity 0.2s ease, transform 0.2s var(--ease);
+  transition: opacity 0.2s var(--fade), transform 0.2s var(--ease);
 }
 .filter-btn-on .filter-dot {
   opacity: 1;
@@ -2602,8 +2615,8 @@
   margin-top: calc(-36 * var(--rpx));
   transition: height 0.38s var(--ease);
 }
-.filter-block .tag-chip { opacity: 0; transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
-.filter-block-open .tag-chip { opacity: 1; transition: opacity 0.3s ease 0.05s, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+.filter-block .tag-chip { opacity: 0; transition: opacity 0.2s var(--fade), background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade); }
+.filter-block-open .tag-chip { opacity: 1; transition: opacity 0.3s var(--fade) 0.05s, background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade); }
 .filter-chips { padding-top: calc(44 * var(--rpx)); padding-bottom: calc(4 * var(--rpx)); } /* 下面留一点，胶囊下边不贴着裁切线 */
 .filter-row { display: flex; align-items: flex-start; }
 .filter-row + .filter-row { margin-top: calc(16 * var(--rpx)); }
@@ -2639,7 +2652,7 @@
   color: var(--ink);
   font-size: calc(28 * var(--rpx));
   line-height: 1.4;
-  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: opacity 0.2s var(--fade), background-color 0.2s var(--fade), color 0.2s var(--fade), border-color 0.2s var(--fade);
 }
 
 /* 反馈：标题行右边的小分段开关（尺寸沿用应期的单位开关，项是两个字所以加宽）。
@@ -2661,13 +2674,13 @@
   background: var(--wood);
   opacity: 0;
   transform: scale(0.6);
-  transition: opacity 0.22s ease, transform 0.32s var(--ease), background-color 0.3s ease;
+  transition: opacity 0.22s var(--fade), transform 0.32s var(--ease), background-color 0.3s var(--fade);
 }
 .acc-thumb-on::after { opacity: 1; transform: scale(1); }
 /* 原地出现时直接用新颜色，不从上次的颜色渐变过来 */
-.acc-jump::after { transition: opacity 0.22s ease, transform 0.32s var(--ease); }
+.acc-jump::after { transition: opacity 0.22s var(--fade), transform 0.32s var(--ease); }
 /* 字色跟着滑块慢慢变，不在滑块到之前就先变白 */
-.acc-seg .seg-item { transition: opacity 0.25s ease, color 0.3s ease; }
+.acc-seg .seg-item { transition: opacity 0.25s var(--fade), color 0.3s var(--fade); }
 .acc-thumb-0::after { background: var(--wood); }
 .acc-thumb-1::after { background: var(--gold); }
 .acc-thumb-2::after { background: var(--fire); }

@@ -60,7 +60,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   --rpx: min(calc(min(100vw, 560px) / 750), calc((var(--vis-h, 100svh) - 68px) / 1340));
 }
 /* 打字时（runtime.js 加 kb-open）底栏让开，不浮在键盘上面挡内容 */
-.tabbar { transition: opacity .2s ease; }
+.tabbar { transition: opacity .2s var(--fade, ease); }
 .kb-open .tabbar { opacity: 0; pointer-events: none; }
 /* 打字时滚动区末尾垫一段输入法那么高的空白，最底下的输入框也能推到输入法上方（runtime.js 量出 --kb-h） */
 .kb-open .content-scroll::after, .kb-open .history-scroll::after { content: ""; display: block; height: var(--kb-h, 0px); }
@@ -88,13 +88,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .mp-picker { position: relative; display: block; cursor: pointer; }
 .mp-picker-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; font-size: 16px; }
 
-/* 按下的反馈：小程序用 hover-class，网页用 :active */
+/* 按下的反馈：小程序用 hover-class，网页用 :active。按下 0.1 秒就到位，松开按元素自己的过渡轻轻回弹（Xik 2026-12-12） */
 .primary-btn:active { transform: scale(0.97); opacity: 0.88; }
 .circle-btn:active { transform: scale(0.92); opacity: 0.75; }
 .nav-btn:active { opacity: 0.5; }
 .history-row:active { opacity: 0.6; }
 .card.about:active { opacity: 0.7; }
 .faq-contact:active, .prompt-copy:active { opacity: 0.6; }
+.primary-btn:active, .circle-btn:active, .nav-btn:active, .history-row:active, .card.about:active, .faq-contact:active, .prompt-copy:active,
+.web-side-btn:active, .web-image-btn:active, .web-dialog-btn:active { transition-duration: var(--t-press, 0.1s); }
 
 /* 开关：固定圆形滑块、短促平移；点击区域独立于可见轨道。 */
 .mp-switch {
@@ -252,7 +254,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* ── 网页弹层：提示、对话框、操作菜单、图片预览 ── */
 .web-toast, .web-mask {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
-  transition: background-color 0.25s ease; font-family: "PBlossomSerif", "Songti SC", serif; color: var(--ink, #121211);
+  transition: background-color 0.25s var(--fade, ease); font-family: "PBlossomSerif", "Songti SC", serif; color: var(--ink, #121211);
   --ink: #121211; --subtle: #7C7B76;
 }
 @media (prefers-color-scheme: dark) { .web-toast, .web-mask { --ink: #F2F1EE; --subtle: #8D8C87; } }
@@ -262,7 +264,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-toast.on .web-toast-box { transform: none; }
 /* 淡入淡出只做在玻璃本身和遮罩的底色上，不做在整个弹层上：Chromium 里祖先半透明时，
    玻璃的模糊只能取到弹层自己，看不到后面的页面，淡入结束那一刻才突然换成真的玻璃，看起来像闪一下 */
-.web-toast-box, .web-dialog, .web-image img, .web-image-actions, .web-drop-box { opacity: 0; transition: opacity 0.25s ease, transform 0.3s var(--ease, ease); }
+.web-toast-box, .web-dialog, .web-image img, .web-image-actions, .web-drop-box { opacity: 0; transition: opacity 0.25s var(--fade, ease), transform 0.3s var(--ease, ease); }
 .web-toast.on .web-toast-box, .web-mask.on .web-dialog, .web-mask.on .web-image img, .web-mask.on .web-image-actions, .web-drop.on .web-drop-box { opacity: 1; }
 .web-mask.on { background: rgba(0, 0, 0, 0.22); }
 .web-toast-box { display: flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 999px; font-size: 15px; }
@@ -277,7 +279,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-dialog-ok { font-weight: 700; }
 /* 拖入文件时的提示 */
 .web-drop { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; pointer-events: none;
-  transition: background-color 0.2s ease; font-family: "PBlossomSerif", "Songti SC", serif; }
+  transition: background-color 0.2s var(--fade, ease); font-family: "PBlossomSerif", "Songti SC", serif; }
 .web-drop.on { background: rgba(0, 0, 0, 0.18); }
 .web-drop-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 44px; border-radius: 24px; font-size: 20px; color: #121211;
   outline: 2px dashed rgba(18, 18, 17, 0.25); outline-offset: -10px; }
@@ -297,7 +299,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-popover {
   /* 与卡片同一种玻璃（着色、高光边、阴影来自 .lg，折射由 lg.js 加上），着色和模糊比卡片重一些，压在文字上也看得清 */
   position: fixed; padding: 8px; border-radius: 28px; display: flex; flex-direction: column;
-  opacity: 0; transform: scale(0.92); transition: opacity 0.18s ease, transform 0.25s var(--ease, ease);
+  opacity: 0; transform: scale(0.92); transition: opacity 0.18s var(--fade, ease), transform 0.25s var(--ease, ease);
 }
 .web-popover-layer.on .web-popover { opacity: 1; transform: none; }
 .web-popover-item {
@@ -371,7 +373,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .form-swap > .panel:has(.reveal-block) > .row {
     grid-column: 2; grid-row: 2; justify-self: start; align-self: center; min-height: 0;
     gap: calc(14 * var(--rpx)); padding: calc(14 * var(--rpx)) calc(26 * var(--rpx)); border-radius: 999px;
-    transition: background 0.2s ease, opacity 0.2s ease, transform 0.36s var(--ease);
+    transition: background 0.2s var(--fade, ease), opacity 0.2s var(--fade, ease), transform 0.36s var(--ease);
   }
   /* 桌面把高级设置的外层设成 display: contents，外层进场动画不会绘制。
      动画必须交给实际可见的按钮与已展开面板，沿用其他表单块的时长和延迟。 */
@@ -396,7 +398,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     box-shadow: 0 4px 14px var(--lg-drop);
     opacity: 0; transform: translateX(-16px); pointer-events: none;
     /* 与其他表单块共用过渡节奏；不要在玻璃本体上加 filter/clip-path，避免隔断背景折射。 */
-    transition: opacity 0.2s ease, transform 0.36s var(--ease);
+    transition: opacity 0.2s var(--fade, ease), transform 0.36s var(--ease);
   }
   .form-swap .reveal-block-open { opacity: 1; transform: none; pointer-events: auto; }
   /* 外层是 display: contents，切换梅花/六壬的过渡同样要落在可见元素上。
@@ -498,21 +500,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* ── 动效：网页上原本硬切的地方补上柔和的过渡 ──
    时长 0.2～0.45 秒，缓出曲线与小程序一致（--ease）；系统开启“减少动态效果”时全部省掉 */
 /* 切换页面时各块依次升起淡入，写在小程序里（.page-enter）；结果页的返回栏在网页上单独淡入 */
-.result-bar { animation: web-fade-in 0.3s ease both; }
+.result-bar { animation: web-fade-in 0.3s var(--fade, ease) both; }
 @keyframes web-fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* 翻月份的滑入写在小程序里（.month-in） */
 /* 按下、松开、悬停都缓一下，而不是一下子跳过去 */
 .circle-btn, .nav-btn, .card.about, .prompt-copy, .web-image-btn, .web-dialog-btn {
-  transition: transform 0.22s var(--ease), opacity 0.22s ease, background-color 0.25s ease;
+  transition: transform var(--t-release, 0.5s) var(--pop), opacity 0.3s var(--fade, ease), background-color 0.25s var(--fade, ease);
 }
-.web-side-btn { transition: background-color 0.3s ease, transform 0.22s var(--ease); }
-.web-side-icon { transition: background-color 0.3s ease; }
+.web-side-btn { transition: background-color 0.3s var(--fade, ease), transform var(--t-release, 0.5s) var(--pop); }
+.web-side-icon { transition: background-color 0.3s var(--fade, ease); }
 .web-side-btn:active, .web-image-btn:active, .web-dialog-btn:active { transform: scale(0.94); }
-.web-popover-item { transition: background-color 0.2s ease; }
+.web-popover-item { transition: background-color 0.2s var(--fade, ease); }
 @media (hover: hover) and (pointer: fine) {
   .circle-btn:hover { transform: translateY(-1px); }
   .history-row:hover, .faq-head:hover { opacity: 0.75; }
-  .faq-head { transition: opacity 0.2s ease; }
+  .faq-head { transition: opacity 0.2s var(--fade, ease); }
   .date-cell:hover .date-num:not(.date-selected) { background: rgba(var(--accent-rgb), 0.08); }
 }
 @media (prefers-reduced-motion: reduce) {
