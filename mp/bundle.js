@@ -1507,14 +1507,26 @@ Page({
     return saved ? saved.id : null
   },
 
+  // 导入计数：只数真正新增、更新的，往昔里已有的同一卦不算（Xik 2026-12-12）
+  _importBegin() { this._importStats = { added: 0, updated: 0, same: 0 } },
+  _importCount() { const st = this._importStats; if (st && st[this._lastSave] != null) st[this._lastSave]++ },
+  _importToast() {
+    const st = this._importStats || { added: 0, updated: 0, same: 0 }
+    this._importStats = null
+    if (!st.added && !st.updated) return this.showCustomToast(st.same ? '已存在' : '无法识别')
+    const parts = []
+    if (st.added) parts.push(`导入 ${st.added} 条`)
+    if (st.updated) parts.push(`更新 ${st.updated} 条`)
+    this.showCustomToast(parts.join('，'))
+  },
+
   // 剪贴板里的一条或多条 PBC（“复制全部 PBC”导出的每行一条）：按原来的先后存回往昔
   importCastCodes(codes) {
-    let ok = 0
+    this._importBegin()
     codes.slice().reverse().forEach((code) => {
-      try { this._importCast(code); ok++ } catch (err) { /* 失败原因不弹出来，顶部通知只说无法识别（Xik 2026-12-11） */ }
+      try { this._importCast(code); this._importCount() } catch (err) { /* 失败原因不弹出来，顶部通知只说无法识别（Xik 2026-12-11） */ }
     })
-    if (codes.length === 1) { this.showCustomToast(ok ? '导入成功' : '无法识别'); return }
-    this.showCustomToast(ok ? `已导入 ${ok} 条` : '无法识别')
+    this._importToast()
   },
 
   // 往昔里的全部记录 → 每行一条完整 PBC（含问事、标签、反馈），复制到剪贴板；可整段贴回“从剪贴板导入”
@@ -2536,7 +2548,13 @@ Page({
     if (existingItem) {
       // 已有同一卦：新来的备注、标签、反馈覆盖旧的；新来的空着的项保留旧的
       const merged = mergeEditable(existingItem, historyItem)
-      if (merged !== existingItem) baseItems.splice(baseItems.indexOf(existingItem), 1, merged)
+      // 导入时按实际结果计数：备注、标签、反馈有变算“更新”，完全一样算“已存在”（Xik 2026-12-12）
+      const same = (x, y) => noteOf(x) === noteOf(y)
+        && tagUtils.cleanTags(x.tags).join('|') === tagUtils.cleanTags(y.tags).join('|')
+        && (accuracyField(x).accuracy || '') === (accuracyField(y).accuracy || '')
+      const changed = merged !== existingItem && !same(merged, existingItem)
+      this._lastSave = changed ? 'updated' : 'same'
+      if (changed) baseItems.splice(baseItems.indexOf(existingItem), 1, merged)
       if (historyItem.type === 'liuren' && historyItem.liurenResult) {
         historyItem.liurenResult._historyId = existingItem.id
       } else if (historyItem.type === 'xiaoliuren' && historyItem.xlrResult) {
@@ -2547,6 +2565,7 @@ Page({
       return this.saveHistoryItems(baseItems, extra)
     }
 
+    this._lastSave = 'added'
     const historyItems = [historyItem].concat(baseItems.filter(r => r.id !== historyItem.id)).slice(0, 50)
     return this.saveHistoryItems(historyItems, extra)
   },
@@ -2715,8 +2734,10 @@ Page({
             })
             const liurenInput = self.buildLiurenInput(dateStr, timeStr, question, importLon, false, overrides)
             const record = self.buildLiurenHistoryRecord(result, liurenInput)
+            self._importBegin()
             self.prependHistoryItem(record)
-            self.showCustomToast('导入成功')
+            self._importCount()
+            self._importToast()
           } catch (err) {
             console.error('六壬导入错误:', err)
             self.showCustomToast('无法识别')
@@ -2738,8 +2759,10 @@ Page({
           const divUtils = loadDivinationUtils()
           const fresh = divUtils.performDivination(inputNums, at)
           fresh.note = noteMatch ? noteMatch[1].trim() : ''
+          self._importBegin()
           self.prependHistoryItem(divUtils.decorateResult(fresh))
-          self.showCustomToast('导入成功')
+          self._importCount()
+          self._importToast()
           return
         }
         const ganzhiRaw = ganzhiMatch[1].trim()
@@ -2748,8 +2771,10 @@ Page({
         const divUtils = loadDivinationUtils()
         const storedItem = { inputNums, timestamp, ganzhiText, note, id: Date.now() }
         const result = divUtils.recalculateFromStored(storedItem)
+        self._importBegin()
         self.prependHistoryItem(result)
-        self.showCustomToast('导入成功')
+        self._importCount()
+        self._importToast()
       },
       // 读剪贴板本身失败（没给权限、隐私设置没勾剪贴板）和内容认不出分开提示，出问题时知道坏在哪一步
       fail() { self.showCustomToast('读不到剪贴板') },

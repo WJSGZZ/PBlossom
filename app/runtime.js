@@ -655,9 +655,12 @@
     async function importFiles(files) {
       const list = [...files].filter((f) => /\.(txt|text|md)$/i.test(f.name) || f.type.startsWith('text/'))
       if (!list.length) { toast('请选 .txt 文件'); return }
-      const before = page.data.historyItems.length
-      const realToast = page.showCustomToast
+      // 几个文件合成一次计数：只数新增、更新的，往昔里已有的不算（与小程序同一套计数，Xik 2026-12-12）
+      const realBegin = page._importBegin, realToast = page._importToast, realShow = page.showCustomToast
       const realClip = wx.getClipboardData
+      realBegin.call(page)
+      page._importBegin = () => {}
+      page._importToast = () => {}
       page.showCustomToast = () => {}  // 逐个文件的提示不弹，最后合成一句
       try {
         for (const f of list) {
@@ -667,11 +670,13 @@
         }
       } finally {
         wx.getClipboardData = realClip
-        page.showCustomToast = realToast
+        page._importBegin = realBegin
+        page._importToast = realToast
+        page.showCustomToast = realShow
       }
-      const added = page.data.historyItems.length - before
-      if (added > 0) page.switchTab({ currentTarget: { dataset: { tab: 'history' } } })
-      toast(added ? `已导入 ${added} 条` : '无法识别')
+      const st = page._importStats || {}
+      if (st.added || st.updated) page.switchTab({ currentTarget: { dataset: { tab: 'history' } } })
+      page._importToast()
     }
     function pickFiles() {
       const input = document.createElement('input')
