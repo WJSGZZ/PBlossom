@@ -5252,7 +5252,7 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 // 「Ask AI」按钮的动效：边框光束（Xik 2026-12-12 从四种样品里选定第 1 种，并要求下边缘加大一点的不规则波动）。
 //
 // 一束主题色的光沿按钮边框逆时针匀速绕行：光头最亮，身后拖一段渐渐变淡的尾巴（主题色 → 近色）；
-// 光经过下边缘时，那一段变成几条正弦叠出来的不规则波浪，波浪形状随时间慢慢变，每圈都不一样。
+// 光经过下边缘时，像心跳图一样画出不规则的波浪：光头画到哪、哪里的形状就定住，尾巴只变淡不变形；每圈波形都不一样。
 // 按钮本身的玻璃底和细边框由样式画（.ai-pill），这里只画光束。
 // 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
@@ -5276,7 +5276,10 @@ function waveOffset(t, h, now) {
   return WAVE * h * win * s
 }
 
-// 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点；下边缘的点带波浪
+// 胶囊轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点。
+// 每点带 u：此刻落后光头多远（按没起伏时的路程算）。
+// 下边缘像心跳图（Xik 2026-12-12：虚影不该一直变）：某点的起伏在光头经过它的那一刻就定下来，之后形状不变、只随尾巴变淡；
+// 每次经过的时刻不同，所以每一圈画出来的波形都不一样
 function outline(box, now) {
   const { x, y, w, h } = box
   const r = h / 2
@@ -5287,10 +5290,7 @@ function outline(box, now) {
   const pts = []
   const line = (xa, xb, yy, bottom) => {
     const n = Math.max(2, Math.round(Math.abs(xb - xa)))
-    for (let i = 0; i < n; i++) {
-      const px = xa + (xb - xa) * (i / n)
-      pts.push({ x: px, y: bottom ? yy + waveOffset((px - lx) / (rx - lx), h, now) : yy, bottom })
-    }
+    for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy, bottom })
   }
   const arc = (cx, a0, a1) => {
     const n = Math.max(8, Math.round(Math.PI * r))
@@ -5305,6 +5305,21 @@ function outline(box, now) {
   arc(rx, 0.5 * Math.PI, -0.5 * Math.PI)
   line(rx, mid, y, false)
   pts.push({ x: pts[0].x, y: pts[0].y })
+  let cum = 0
+  for (let i = 0; i < pts.length; i++) {
+    if (i) cum += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+    pts[i].s = cum
+  }
+  const L = cum
+  const head = ((now % PERIOD) / PERIOD) * L
+  for (const p of pts) {
+    p.u = (((head - p.s) % L) + L) % L
+    if (p.bottom) {
+      const passed = now - (p.u / L) * PERIOD // 光头经过这一点的时刻
+      p.y += waveOffset((p.x - lx) / (rx - lx), h, passed)
+    }
+  }
+  pts.L = L
   return pts
 }
 
@@ -5313,18 +5328,14 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a
 // 画一帧。box：按钮在画布里的位置与大小；palette：几种 [r,g,b]（ambient.glintPalette，主题色和近色）
 function drawFrame(ctx, box, now, palette) {
   const pts = outline(box, now)
-  // 按“沿边走过的路程”定位，光在弧上和直边上一样快
-  const cum = [0]
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
-  const L = cum[cum.length - 1]
-  const head = ((now % PERIOD) / PERIOD) * L
+  const L = pts.L
   const tail = L * TAIL
   const from = palette[0]
   const to = palette[1] || palette[0]
   // 每 2 个点一笔；平头，相邻两笔首尾正好接上，不叠出深色小点（实测）
   const segs = []
   for (let k = 0; k < pts.length - 1; k += 2) {
-    const u = (((head - cum[k]) % L) + L) % L // 这一点落后光头多远
+    const u = pts[k].u // 这一点落后光头多远
     if (u > tail) continue
     const f = u / tail
     const a = Math.pow(1 - f, 2.2) * smooth(0, 0.015, u / L) // 光头处 1.5% 的路程里淡入，不是一刀切
