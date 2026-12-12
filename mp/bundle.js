@@ -5249,8 +5249,8 @@ module.exports = AI_PROMPTS
 
 }
 defs["utils/ai-glint.js"] = function (module, exports, require) {
-// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈彩色的线（仿 Apple Intelligence：颜色整圈连续、不规则地流动，
-// 一层清晰的芯外面套几层虚光），颜色取背景游光那组色相（随主题色变）；深、浅两段亮处逆时针匀速绕行；
+// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈线（学 Apple Intelligence：颜色整圈连续、不规则地流动，
+// 一层清晰的芯外面套几层虚光），颜色只用主题色和它的两三种近色（见 ambient.glintPalette，不要太绚烂）；深、浅两段亮处逆时针匀速绕行；
 // 下边缘在光经过时起伏成几条正弦叠出来的不规则波浪，光走过后慢慢平复；波浪本身也在慢慢变形。
 // 只算路径、只画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 //
@@ -5384,9 +5384,9 @@ function drawFrame(ctx, box, now, palette) {
       ctx.stroke()
     }
   }
-  pass(box.h * 0.44, 0.045, false)
-  pass(box.h * 0.26, 0.09, false)
-  pass(box.h * 0.13, 0.2, true)
+  pass(box.h * 0.4, 0.03, false)
+  pass(box.h * 0.24, 0.07, false)
+  pass(box.h * 0.12, 0.17, true)
   pass(core, 1, true)
 }
 
@@ -10181,20 +10181,19 @@ function ambientGlows(accent, isDark) {
   return tints.map(rgb => `rgba(${rgb.join(',')},${alpha})`)
 }
 
-// 「Ask AI」按钮流光的颜色（Xik 2026-12-12，仿 Apple Intelligence 那种整圈连续流动的彩光）：
-// 和背景游光同一组色相，只是浓得多，细线上才看得见；浅色底上压暗一点，深色底上提亮
+// 「Ask AI」按钮流光的颜色：主题色和它旁边的两三种近色（Xik 2026-12-12：颜色太多反而不好，近似主题色就好，不要太绚烂）。
+// 以当前深浅下的主题色为底，色相只左右偏一点、饱和度略降，明暗略有起伏；
+// 玄墨（黑/素白）本身没有色相，就用略带冷、暖的几种深浅墨色
 function glintPalette(accent, isDark) {
-  let hues
-  let sat
-  if (accent.id === 'ink') {
-    hues = [0.58, 0.09, 0.75, 0.50, 0.85]
-    sat = 0.62
-  } else {
-    const [h, s] = rgbToHsv(hexToRgb(accent.light))
-    hues = [0, -0.07, 0.07, -0.13, 0.13].map(d => ((h + d) % 1 + 1) % 1)
-    sat = Math.min(0.8, Math.max(0.5, s))
+  const base = isDark ? accent.dark : accent.light
+  const [h, s, v] = rgbToHsv(hexToRgb(base))
+  if (s < 0.1) {
+    const vv = isDark ? [0.95, 0.82, 0.9] : [0.1, 0.34, 0.24]
+    return [[0, 0, vv[0]], [0.6, 0.14, vv[1]], [0.08, 0.12, vv[2]]].map(([hh, ss, val]) => hsvToRgb(hh, ss, val))
   }
-  return hues.map(h => hsvToRgb(h, sat, isDark ? 1 : 0.86))
+  const clamp = (x) => Math.min(1, Math.max(0, x))
+  return [[0, 1, 1], [0.035, 0.82, 1.08], [-0.03, 0.9, 0.92]]
+    .map(([dh, ks, kv]) => hsvToRgb(((h + dh) % 1 + 1) % 1, clamp(s * ks), clamp(v * kv)))
 }
 
 module.exports = { hexToRgb, rgbToHsv, hsvToRgb, ambientGlows, glintPalette }
