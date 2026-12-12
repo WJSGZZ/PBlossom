@@ -4085,7 +4085,7 @@ function drawCorner(ctx, image, right, top, dark) {
   ctx.textBaseline = 'top'
   ctx.fillStyle = dark ? '#8D8C87' : '#7C7B76'
   setFont(ctx, 9, 500)
-  fillText(ctx, '到 PBlossom 看', right - QR / 2, top + QR + 6)
+  fillText(ctx, '在 PBlossom 打开', right - QR / 2, top + QR + 6)
   ctx.restore()
 }
 // 底部落款高度：有码 132；没有码（码挪到了右上角）只留字样，字下面留出与左右边距相当的空

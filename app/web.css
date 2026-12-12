@@ -27,7 +27,7 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
 }
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerif.woff?v=0e3c31e8") format("woff");
+  src: url("../assets/fonts/PBlossomSerif.woff?v=39a51dff") format("woff");
   font-weight: 300 700;
   font-display: swap;
 }
