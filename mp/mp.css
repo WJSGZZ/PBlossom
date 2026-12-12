@@ -2381,56 +2381,15 @@
 }
 /* 气泡图标下面带个小尾巴：整枚居中时气泡本身偏高，下移 calc(3 * var(--rpx)) 让气泡和字对齐，尾巴像下伸笔画一样垂在下面（实测） */
 .ai-pill .icon { width: calc(32 * var(--rpx)); height: calc(32 * var(--rpx)); background: var(--ink); transition: background-color 0.2s var(--fade); position: relative; top: calc(3 * var(--rpx)); }
-/* 边上一道主题色的光慢慢绕（Xik 2026-12-12，第二版：更细、更柔、带一点晕）。
-   做法：.ai-ring 铺满按钮，用遮罩只留 1px 多的边；里面一块大方片画锥形渐变并旋转，光就沿着边走。
-   光是两头都渐隐的一小段（不是彗星那样一头硬一头拖尾），只有一道（两道会让上下两边同时亮，像污渍）；
-   .ai-halo 是同一道光的虚化副本，在边外晕开一点，像光从玻璃里透出来，两份同时起转，始终对齐。
-   浅色玄墨不加晕：黑色在浅底上晕不出光，只像一团灰（实测），只留清楚的细光
-   底色是一圈很淡的主题色细线；主题换色、深色模式都跟着 --accent-rgb 走。
-   页面忙（切页、节气条动画）时暂停，系统“减少动态效果”时只留静止细线 */
+/* 边上的流光（Xik 2026-12-12，第三版）：一整圈主题色的线，最亮处逆时针匀速绕行，下边缘是一条不规则的正弦波浪。
+   整圈都画、亮度沿线渐变（下边缘一直是会变形的波浪，所以不再另垫一圈直边细线）。
+   路径和画法见 utils/ai-glint.js，逐帧画在 .ai-glint 这块画布上（比按钮四周各大 calc(16 * var(--rpx))，留给波浪和晕）；颜色取主题色 */
 .ai-pill { position: relative; }
-.ai-ring {
+.ai-glint {
   position: absolute;
-  left: 0; top: 0; right: 0; bottom: 0;
-  border-radius: calc(999 * var(--rpx));
-  padding: calc(2.5 * var(--rpx));
-  overflow: hidden;
+  left: calc(-16 * var(--rpx)); top: calc(-16 * var(--rpx));
+  width: calc(100% + calc(32 * var(--rpx))); height: calc(100% + calc(32 * var(--rpx)));
   pointer-events: none;
-  background: rgba(var(--accent-rgb), 0.08);
-  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
-}
-.ai-ring-spin {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: calc(320 * var(--rpx)); height: calc(320 * var(--rpx));
-  margin: calc(-160 * var(--rpx)) 0 0 calc(-160 * var(--rpx));
-  background: conic-gradient(
-    rgba(var(--accent-rgb), 0) 0deg,
-    rgba(var(--accent-rgb), 0.25) 22deg,
-    rgba(var(--accent-rgb), 0.85) 40deg,
-    rgba(var(--accent-rgb), 0.25) 58deg,
-    rgba(var(--accent-rgb), 0) 80deg,
-    rgba(var(--accent-rgb), 0) 360deg);
-  animation: ai-ring-spin 5.2s linear infinite;
-}
-.ai-halo {
-  position: absolute;
-  left: calc(-4 * var(--rpx)); top: calc(-4 * var(--rpx)); right: calc(-4 * var(--rpx)); bottom: calc(-4 * var(--rpx));
-  pointer-events: none;
-  opacity: 0.5;
-  filter: blur(calc(8 * var(--rpx)));
-}
-.ai-halo .ai-ring { padding: calc(5 * var(--rpx)); background: transparent; }
-@keyframes ai-ring-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.busy .ai-ring-spin { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .ai-ring-spin { animation: none; opacity: 0; }
-  .ai-halo { display: none; }
 }
 .ai-pill-text { font-size: calc(26 * var(--rpx)); line-height: calc(64 * var(--rpx)); color: var(--ink); white-space: nowrap; }
 

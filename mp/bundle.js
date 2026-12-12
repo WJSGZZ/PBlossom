@@ -155,6 +155,7 @@ const features = require('../../utils/features.js')
 // webOnly 的条目只在网页出现（如梅花结论与应期的说明，小程序暂不出这两块）
 const FAQ_SOURCE = require('../../data/faq.js').filter((item) => features.SHOW_VERDICT || !item.webOnly)
 const AI_PROMPTS = require('../../data/ai-prompts.js')
+const aiGlint = require('../../utils/ai-glint.js')
 const { buildLiurenDisplayData } = require('../../utils/liuren-display.js')
 const { makeGanzhiParts } = require('../../utils/elements.js')
 const shareUtils = require('../../utils/share.js')
@@ -1135,10 +1136,12 @@ Page({
   onUnload() {
     if (wx.offThemeChange && this._themeListener) wx.offThemeChange(this._themeListener)
     clearInterval(this._nowTimer)
+    this._aiGlintStop()
   },
 
   onHide() {
     clearInterval(this._nowTimer)
+    this._aiGlintStop()
   },
 
   onShow() {
@@ -1150,6 +1153,7 @@ Page({
     // “此刻”跟着时钟走：每几秒对一次，换时辰、换日、交节时变了的那一柱翻上来（与时令的四柱同一种动画）
     clearInterval(this._nowTimer)
     this._nowTimer = setInterval(() => this._tickNowStrip(), 5000)
+    this._aiGlintWatch()
     // 打开后空闲时先把往昔读好，第一次点「往昔」不用现算
     clearTimeout(this._historyPreload)
     this._historyPreload = setTimeout(() => { if (!this.data.historyLoaded) this.ensureHistoryLoaded() }, 1500)
@@ -1445,6 +1449,67 @@ Page({
 
   // 复制给 AI（Xik 2026-12-12）：App 不内置 AI，就把提示词（data/ai-prompts.js）和这一卦的文字拼成一段，一次复制，
   // 粘到 AI 对话框里就能发，不用两头来回复制。只有梅花、六壬有提示词；小六壬没有，不显示这一项
+  // ── Ask AI 按钮的流光（utils/ai-glint.js）──
+  // 结果页（梅花、六壬）显示按钮时才转；进出结果页的地方很多，就不一处处去开关，
+  // 用一个很轻的看门定时器每 0.4 秒对一次：该转没转就拿画布开始，不该转就停。页面切走（onHide）全停
+  _aiGlintWatch() {
+    clearInterval(this._aiGlintTimer)
+    this._aiGlintTimer = setInterval(() => {
+      const want = this.data.resultMode && !this.data.xlrMode
+      if (want && !this._aiGlint) this._aiGlintStart()
+      if (!want && this._aiGlint) this._aiGlintEnd()
+    }, 400)
+  },
+
+  _aiGlintStart() {
+    this._aiGlint = { pending: true }
+    wx.createSelectorQuery().in(this).select('#ai-glint').fields({ node: true, size: true }).exec((res) => {
+      const node = res && res[0] && res[0].node
+      if (!node || !res[0].width) { this._aiGlint = null; return } // 还没排好版：下一轮看门时再来
+      const { width, height } = res[0]
+      let dpr = 3
+      try { dpr = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 3 } catch (e) { /* 用默认 */ }
+      node.width = Math.round(width * dpr)
+      node.height = Math.round(height * dpr)
+      const ctx = node.getContext('2d')
+      // 画布四周比按钮各大 16rpx，按钮高 64rpx，所以画布高 96rpx：边距 = 画布高的 1/6（小程序、网页都成立）
+      const m = height / 6
+      const box = { x: m, y: m, w: width - 2 * m, h: height - 2 * m }
+      const raf = node.requestAnimationFrame ? (f) => node.requestAnimationFrame(f) : (f) => requestAnimationFrame(f)
+      const caf = node.cancelAnimationFrame ? (id) => node.cancelAnimationFrame(id) : (id) => cancelAnimationFrame(id)
+      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+      const start = Date.now()
+      const state = { node, caf, frame: 0 }
+      const tick = () => {
+        if (this._aiGlint !== state) return
+        // 切页、节气条动画时让出这一帧（同背景柔光）；时间照走，恢复时光在该在的位置
+        if (!this.data.motionBusy) {
+          const option = accentOption(this.data.accentId)
+          const color = this.data.isDark ? option.dark : option.light
+          const rgb = hexToRgb(color).join(',')
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.clearRect(0, 0, node.width, node.height)
+          ctx.scale(dpr, dpr)
+          aiGlint.drawFrame(ctx, box, Date.now() - start, rgb, this.data.isDark || this.data.accentId !== 'ink')
+        }
+        if (!reduce) state.frame = raf(tick)
+      }
+      this._aiGlint = state
+      tick()
+    })
+  },
+
+  _aiGlintEnd() {
+    const g = this._aiGlint
+    this._aiGlint = null
+    if (g && g.caf && g.frame) { try { g.caf(g.frame) } catch (e) { /* 已停 */ } }
+  },
+
+  _aiGlintStop() {
+    clearInterval(this._aiGlintTimer)
+    this._aiGlintEnd()
+  },
+
   aiPromptKind() {
     if (this.data.xlrMode) return ''
     if (this.data.liurenMode) return this.data.liurenResult ? 'liuren' : ''
@@ -5181,6 +5246,124 @@ const AI_PROMPTS = {
 }
 
 module.exports = AI_PROMPTS
+
+}
+defs["utils/ai-glint.js"] = function (module, exports, require) {
+// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈主题色的线，亮度沿线渐变，最亮处逆时针匀速绕行；
+// 下边缘在光经过时起伏成几条正弦叠出来的不规则波浪，光走过后慢慢平复；波浪本身也在慢慢变形。
+// 只算路径、只画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
+//
+// 做法：
+// - 每帧把整条路径按约 1px 一点采样（上边→左半圆→波浪下边→右半圆→上边，屏幕上看是逆时针）；
+// - 光的位置按“走过的路程”算，不按角度：转角处不会忽快忽慢；下边缘走得慢一点（SLOW_BOTTOM），让波浪看得清；
+// - 整圈都画，亮度从光头往后渐淡，看得出往哪边走；
+// - 晕用两层更宽、更淡的线叠出来，不用 shadowBlur（小程序里每段都开阴影太费）。
+
+const PERIOD = 5600 // 走一圈的毫秒数
+const SLOW_BOTTOM = 0.7 // 下边缘上的速度（相对其余部分）
+const WAVE = 0.14 // 波浪振幅占按钮高的比例
+const FLOOR = 0.1 // 整圈最淡处的亮度（光头前面那一点）
+const RIPPLE_DECAY = 0.14 // 光走过后波浪平复的快慢（按整圈比例）
+const RIPPLE_REST = 0.12 // 平复后剩下的余波
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+// 下边缘的波浪：两条频率不成整数比、都不高的正弦叠加（高了波峰发尖、显得碎，实测），相位随时间各自漂移，所以每圈的形状都不一样；
+// 两端乘一个窗口压到 0，和左右半圆平顺接上
+function waveOffset(t, h, time) {
+  const tau = time / 1000
+  const win = Math.pow(Math.sin(Math.PI * t), 1.8)
+  const s = 0.66 * Math.sin(2 * Math.PI * 1.45 * t - 1.3 * tau) + 0.34 * Math.sin(2 * Math.PI * 2.6 * t + 0.9 * tau + 0.8)
+  return WAVE * h * win * s
+}
+
+// 采样整条路径：返回点列 {x, y, bottom}；从上边中点出发，逆时针一圈回到原处
+function samplePath(x0, y0, w, h, time) {
+  const r = h / 2
+  const cy = y0 + r
+  const lx = x0 + r
+  const rx = x0 + w - r
+  const pts = []
+  const line = (xa, xb, y, n) => { for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y, bottom: false }) }
+  const arc = (cx, a0, a1, n) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i / n); pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), bottom: false }) } }
+  const half = (x0 + w / 2)
+  const nTop = Math.max(2, Math.round(half - lx))
+  const nArc = Math.max(8, Math.round(Math.PI * r))
+  const nBottom = Math.max(4, Math.round(rx - lx))
+  line(half, lx, y0, nTop) // 上边：中点 → 左
+  arc(lx, 1.5 * Math.PI, 0.5 * Math.PI, nArc) // 左半圆：上 → 左 → 下
+  for (let i = 0; i < nBottom; i++) { // 下边：左 → 右，波浪
+    const t = i / nBottom
+    const wave = waveOffset(t, h, time)
+    pts.push({ x: lx + (rx - lx) * t, y: y0 + h + wave, base: y0 + h, wave, bottom: true })
+  }
+  arc(rx, 0.5 * Math.PI, -0.5 * Math.PI, nArc) // 右半圆：下 → 右 → 上
+  line(rx, half, y0, nTop) // 上边：右 → 中点
+  pts.push({ x: pts[0].x, y: pts[0].y, bottom: false })
+  return pts
+}
+
+// 每点的“到达时刻”（按路程和速度累计），用来按时间找光头的位置
+function timeline(pts) {
+  const at = [0]
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+    at.push(at[i - 1] + d / (pts[i].bottom ? SLOW_BOTTOM : 1))
+  }
+  return at
+}
+
+// 画一帧。box：按钮在画布里的位置与大小；rgb：主题色 "r,g,b"；glow：要不要外晕
+// 整圈都画（Xik：线要从头到尾、有渐变），亮度沿路程渐变：光头最亮，往后一路淡下去，绕满一圈回到光头前面时最淡；
+// 光头处再用一小段柔和地接上，首尾亮度连续，不出现一刀切的断口。光头一侧线也稍粗一点。
+// 每 2 个采样点并成一笔画（一圈约一百四十笔；4 点一笔时光头处亮度一截一截地跳，实测），小程序里每帧也画得动
+function drawFrame(ctx, box, now, rgb, glow) {
+  const pts = samplePath(box.x, box.y, box.w, box.h, now)
+  const at = timeline(pts)
+  const total = at[at.length - 1]
+  const head = ((now % PERIOD) / PERIOD) * total
+  const n = pts.length - 1
+  const level = (k) => { // 第 k 点到光头“身后”的路程比例 u：0 在光头，1 绕满一圈
+    let back = head - at[k]
+    if (back < 0) back += total
+    const u = back / total
+    return FLOOR + (1 - FLOOR) * smooth(0, 0.06, u) * Math.pow(1 - u, 1.35)
+  }
+  // 波浪跟着光走（Xik：经过下边缘时才变成曲线）：光头刚走过的地方起伏最大，往后慢慢平复，
+  // 光头前面只留一点点余波；像水面被划过后的涟漪
+  for (let k = 0; k <= n; k++) {
+    const p = pts[k]
+    if (!p.bottom) continue
+    let back = head - at[k]
+    if (back < 0) back += total
+    const u = back / total
+    p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * smooth(0, 0.09, u) * Math.exp(-u / RIPPLE_DECAY))
+  }
+  const strokes = []
+  for (let k = 0; k < n; k += 2) {
+    const end = Math.min(n, k + 2)
+    const a = level(Math.min(n - 1, k + 1))
+    strokes.push([k, end, a])
+  }
+  // 平头：相邻两笔首尾正好接上，不重叠（圆头会在接缝处叠出一串深色小点，实测）
+  ctx.lineCap = 'butt'
+  ctx.lineJoin = 'round'
+  const base = Math.max(1, box.h * 0.036)
+  const pass = (width, alpha, grow) => {
+    for (const [k, end, a] of strokes) {
+      ctx.lineWidth = width * (grow ? 0.75 + 0.5 * a : 1)
+      ctx.strokeStyle = `rgba(${rgb},${Math.min(1, a * alpha).toFixed(3)})`
+      ctx.beginPath()
+      ctx.moveTo(pts[k].x, pts[k].y)
+      for (let q = k + 1; q <= end; q++) ctx.lineTo(pts[q].x, pts[q].y)
+      ctx.stroke()
+    }
+  }
+  if (glow) { pass(box.h * 0.2, 0.07, false); pass(box.h * 0.1, 0.16, false) }
+  pass(base, 0.95, true)
+}
+
+module.exports = { PERIOD, samplePath, timeline, waveOffset, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
