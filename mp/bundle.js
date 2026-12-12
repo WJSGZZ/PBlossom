@@ -5283,10 +5283,14 @@ function beat(d) {
 }
 function waveOffset(t, h, now) {
   const lap = Math.floor(now / PERIOD)
+  // 方向有上有下（Xik：不要全是向下）：每圈随机，但保证三下里至少一上一下；向里（往上）的收小一点，不碰文字
+  const signs = []
+  for (let i = 0; i < BEATS; i++) signs.push(rand(lap * 7 + i + 0.71) < 0.5 ? -1 : 1)
+  if (signs.every((x) => x === signs[0])) signs[1] = -signs[0]
   let v = 0
   for (let i = 0; i < BEATS; i++) {
     const c = (i + 0.5) / BEATS + (rand(lap * 7 + i) - 0.5) * 0.1 // 这一下跳在哪
-    const amp = 0.6 + 0.4 * rand(lap * 7 + i + 0.37) // 这一下跳多高
+    const amp = (0.6 + 0.4 * rand(lap * 7 + i + 0.37)) * (signs[i] > 0 ? 1 : -0.7) // 这一下跳多高、朝哪边
     v += amp * beat((t - c) / 0.5) // 一下占的宽度收窄到一半，三下才放得下
   }
   return WAVE * h * v * smooth(0, 0.03, t) * smooth(0, 0.03, 1 - t) // 两端回到 0，接上圆弧
@@ -5355,7 +5359,8 @@ function drawFrame(ctx, box, now, palette) {
     const u = pts[k].u // 这一点落后光头多远
     if (u > tail) continue
     const f = u / tail
-    const a = Math.pow(1 - f, 2.2) * smooth(0, 0.015, u / L) // 光头处 1.5% 的路程里淡入，不是一刀切
+    // 光头柔一点（Xik：最前面太亮、不柔和）：头部在 9% 的路程里慢慢亮起，最亮处在头后面一点，且不到全亮
+    const a = 0.78 * Math.pow(1 - f, 1.6) * smooth(0, 0.09, u / L)
     const c = from.map((v, i) => Math.round(v + (to[i] - v) * f))
     segs.push({ k, end: Math.min(pts.length - 1, k + 2), a, c })
   }
