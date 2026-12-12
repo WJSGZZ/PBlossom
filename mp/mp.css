@@ -2381,6 +2381,39 @@
 }
 /* 气泡图标下面带个小尾巴：整枚居中时气泡本身偏高，下移 calc(3 * var(--rpx)) 让气泡和字对齐，尾巴像下伸笔画一样垂在下面（实测） */
 .ai-pill .icon { width: calc(32 * var(--rpx)); height: calc(32 * var(--rpx)); background: var(--ink); transition: background-color 0.2s var(--fade); position: relative; top: calc(3 * var(--rpx)); }
+/* 边上一圈细光，一圈约 3.6 秒慢慢绕，引人注意（Xik 2026-12-12）。
+   做法：.ai-ring 铺满按钮，用遮罩只留 1.5px 宽的边；里面一块大方片画锥形渐变并旋转，光就沿着边走。
+   底色是一圈很淡的主题色细线，光扫过时亮起来；主题换色、深色模式都跟着 --accent-rgb 走。
+   页面忙（切页、节气条动画）时暂停，系统“减少动态效果”时只留静止细线 */
+.ai-pill { position: relative; }
+.ai-ring {
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  border-radius: calc(999 * var(--rpx));
+  padding: calc(3 * var(--rpx));
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(var(--accent-rgb), 0.1);
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
+}
+.ai-ring-spin {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: calc(320 * var(--rpx)); height: calc(320 * var(--rpx));
+  margin: calc(-160 * var(--rpx)) 0 0 calc(-160 * var(--rpx));
+  background: conic-gradient(rgba(var(--accent-rgb), 0) 0deg, rgba(var(--accent-rgb), 0) 200deg, rgba(var(--accent-rgb), 0.35) 290deg, rgba(var(--accent-rgb), 0.95) 350deg, rgba(var(--accent-rgb), 0) 360deg);
+  animation: ai-ring-spin 3.6s linear infinite;
+}
+@keyframes ai-ring-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.busy .ai-ring-spin { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-ring-spin { animation: none; opacity: 0; }
+}
 .ai-pill-text { font-size: calc(26 * var(--rpx)); line-height: calc(64 * var(--rpx)); color: var(--ink); white-space: nowrap; }
 
 /* ── 底部悬浮页签栏 ── */
