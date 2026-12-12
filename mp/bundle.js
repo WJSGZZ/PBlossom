@@ -1490,7 +1490,7 @@ Page({
           ctx.setTransform(1, 0, 0, 1, 0, 0)
           ctx.clearRect(0, 0, node.width, node.height)
           ctx.scale(dpr, dpr)
-          aiGlint.drawFrame(ctx, box, Date.now() - start, state.palette)
+          aiGlint.drawFrame(ctx, box, Date.now() - start, state.palette, this.data.isDark)
         }
         if (!reduce) state.frame = raf(tick)
       }
@@ -5249,148 +5249,155 @@ module.exports = AI_PROMPTS
 
 }
 defs["utils/ai-glint.js"] = function (module, exports, require) {
-// 「Ask AI」按钮边上的流光（Xik 2026-12-12）：沿胶囊边画一整圈线（学 Apple Intelligence：颜色整圈连续、不规则地流动，
-// 一层清晰的芯外面套几层虚光），颜色只用主题色和它的两三种近色（见 ambient.glintPalette，不要太绚烂）；深、浅两段亮处逆时针匀速绕行；
-// 下边缘在光经过时起伏成几条正弦叠出来的不规则波浪，光走过后慢慢平复；波浪本身也在慢慢变形。
-// 只算路径、只画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
+// 「Ask AI」按钮的动效：墨入清水（Xik 2026-12-12，第五版，完全重做）。
 //
-// 做法：
-// - 每帧把整条路径按约 1px 一点采样（上边→左半圆→波浪下边→右半圆→上边，屏幕上看是逆时针）；
-// - 光的位置按“走过的路程”算，不按角度：转角处不会忽快忽慢；下边缘走得慢一点（SLOW_BOTTOM），让波浪看得清；
-// - 整圈都画，亮度从光头往后渐淡，看得出往哪边走；
-// - 晕用三层更宽、更淡的线叠出来，不用 shadowBlur（小程序里每段都开阴影太费）。
+// 按钮这块玻璃里有三团墨（主题色和两种近色），像滴进清水的墨，缓慢地逆时针游走、交融；
+// 按钮的边不另画一圈装饰线，而是被墨“染”到的地方才亮起来：墨团游近哪一段边，那段就映出颜色，边外再透出一点微光。
+// 和 App 背景的游光是同一种语言（几团柔光缓慢游走、彼此交融），只是收进一个小按钮里。
+//
+// 设计取舍：
+// - 三团墨各走各的椭圆轨道，周期 9 / 11.5 / 14 秒互不成整数比，聚散不重复，看不出循环；
+// - 墨团大小也在慢慢呼吸；浓度很低，文字始终清楚；
+// - 只用画布最基本的能力（径向渐变、裁剪、描线），不用 filter / shadowBlur：小程序画布不一定支持，也省电；
+// - 边上的光按“离墨团多近”逐段算，所以是连续、柔和的，没有一个硬的光头。
+// 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 
-const PERIOD = 5600 // 走一圈的毫秒数
-const SLOW_BOTTOM = 0.7 // 下边缘上的速度（相对其余部分）
-const WAVE = 0.14 // 波浪振幅占按钮高的比例
-const FLOOR = 0.42 // 整圈最淡处的亮度
-const FLOW_PERIOD = 7.5 // 色带整体流一圈的秒数（和光头的速度错开，看着不机械）
-// 几道亮处：at 是在整圈上的位置（比例），amp 是亮度，tail 是身后淡下去的长短
-// Xik 2026-12-12：改成深、浅两段渐变（原来三道），最淡处也不能太淡（FLOOR 0.1 → 0.32）
-const LOBES = [{ at: 0, amp: 1, tail: 0.26 }, { at: 0.47, amp: 0.6, tail: 0.22 }]
-const RIPPLE_DECAY = 0.14 // 光走过后波浪平复的快慢（按整圈比例）
-const RIPPLE_REST = 0.12 // 平复后剩下的余波
+const PERIOD = 9000 // 第一团墨绕一圈的毫秒数
+const BLOBS = [
+  { period: 9000, phase: 0.0, rx: 0.78, ry: 0.62, size: 1.05, breathe: 0.7 },
+  { period: 11500, phase: 2.3, rx: 0.62, ry: 0.5, size: 0.9, breathe: 0.53 },
+  { period: 14000, phase: 4.2, rx: 0.86, ry: 0.4, size: 0.8, breathe: 0.41 },
+]
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-
-// 下边缘的波浪：两条频率不成整数比、都不高的正弦叠加（高了波峰发尖、显得碎，实测），相位随时间各自漂移，所以每圈的形状都不一样；
-// 两端乘一个窗口压到 0，和左右半圆平顺接上
-function waveOffset(t, h, time) {
-  const tau = time / 1000
-  const win = Math.pow(Math.sin(Math.PI * t), 1.8)
-  const s = 0.66 * Math.sin(2 * Math.PI * 1.45 * t - 1.3 * tau) + 0.34 * Math.sin(2 * Math.PI * 2.6 * t + 0.9 * tau + 0.8)
-  return WAVE * h * win * s
-}
-
-// 采样整条路径：返回点列 {x, y, bottom}；从上边中点出发，逆时针一圈回到原处
-function samplePath(x0, y0, w, h, time) {
+// 胶囊的轮廓：从上边中点出发逆时针一圈（屏幕上看：上 → 左 → 下 → 右 → 上），约 1px 一点
+function outline(box) {
+  const { x, y, w, h } = box
   const r = h / 2
-  const cy = y0 + r
-  const lx = x0 + r
-  const rx = x0 + w - r
+  const cy = y + r
+  const lx = x + r
+  const rx = x + w - r
+  const mid = x + w / 2
   const pts = []
-  const line = (xa, xb, y, n) => { for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y, bottom: false }) }
-  const arc = (cx, a0, a1, n) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i / n); pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), bottom: false }) } }
-  const half = (x0 + w / 2)
-  const nTop = Math.max(2, Math.round(half - lx))
-  const nArc = Math.max(8, Math.round(Math.PI * r))
-  const nBottom = Math.max(4, Math.round(rx - lx))
-  line(half, lx, y0, nTop) // 上边：中点 → 左
-  arc(lx, 1.5 * Math.PI, 0.5 * Math.PI, nArc) // 左半圆：上 → 左 → 下
-  for (let i = 0; i < nBottom; i++) { // 下边：左 → 右，波浪
-    const t = i / nBottom
-    const wave = waveOffset(t, h, time)
-    pts.push({ x: lx + (rx - lx) * t, y: y0 + h + wave, base: y0 + h, wave, bottom: true })
+  const line = (xa, xb, yy) => {
+    const n = Math.max(2, Math.round(Math.abs(xb - xa)))
+    for (let i = 0; i < n; i++) pts.push({ x: xa + (xb - xa) * (i / n), y: yy })
   }
-  arc(rx, 0.5 * Math.PI, -0.5 * Math.PI, nArc) // 右半圆：下 → 右 → 上
-  line(rx, half, y0, nTop) // 上边：右 → 中点
-  pts.push({ x: pts[0].x, y: pts[0].y, bottom: false })
+  const arc = (cx, a0, a1) => {
+    const n = Math.max(8, Math.round(Math.PI * r))
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (a1 - a0) * (i / n)
+      pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) })
+    }
+  }
+  line(mid, lx, y)
+  arc(lx, 1.5 * Math.PI, 0.5 * Math.PI)
+  line(lx, rx, y + h)
+  arc(rx, 0.5 * Math.PI, -0.5 * Math.PI)
+  line(rx, mid, y)
+  pts.push({ x: pts[0].x, y: pts[0].y })
   return pts
 }
 
-// 每点的“到达时刻”（按路程和速度累计），用来按时间找光头的位置
-function timeline(pts) {
-  const at = [0]
-  for (let i = 1; i < pts.length; i++) {
-    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
-    at.push(at[i - 1] + d / (pts[i].bottom ? SLOW_BOTTOM : 1))
+// 第 i 团墨此刻的位置和半径。角度随时间减小 = 屏幕上逆时针
+function blobAt(box, i, now) {
+  const b = BLOBS[i]
+  const t = now / 1000
+  const a = b.phase - (2 * Math.PI * now) / b.period
+  const cx = box.x + box.w / 2
+  const cy = box.y + box.h / 2
+  // 轨道本身也轻轻摆动，路线每圈都不完全一样
+  const wob = 1 + 0.08 * Math.sin(t * 0.37 + i * 1.9)
+  return {
+    x: cx + (box.w / 2 - box.h * 0.32) * b.rx * wob * Math.cos(a),
+    y: cy + (box.h / 2) * b.ry * Math.sin(a),
+    r: box.h * b.size * (1 + 0.16 * Math.sin(t * b.breathe + i * 2.1)),
   }
-  return at
 }
 
-// 整圈每一处的颜色：调色板沿整圈首尾相接排开，并且整体逆时针流动；
-// 再叠两条慢慢漂移的正弦去拉伸、挤压色带，分界点就不规则地前后游动，像液体（Apple Intelligence 的那种流动感）
-function colorAt(palette, x, time) {
-  const tau = time / 1000
-  let f = x + tau / FLOW_PERIOD + 0.07 * Math.sin(2 * Math.PI * 2 * x + 0.8 * tau) + 0.045 * Math.sin(2 * Math.PI * 3 * x - 1.3 * tau + 1.7)
-  f = ((f % 1) + 1) % 1
-  const n = palette.length
-  const pos = f * n
-  const a = palette[Math.floor(pos) % n]
-  const b = palette[(Math.floor(pos) + 1) % n]
-  const t = smooth(0, 1, pos - Math.floor(pos))
-  return [0, 1, 2].map((c) => Math.round(a[c] + (b[c] - a[c]) * t))
+function pillPath(ctx, box) {
+  const { x, y, w, h } = box
+  const r = h / 2
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.lineTo(x + w - r, y)
+  ctx.arc(x + w - r, y + r, r, -0.5 * Math.PI, 0.5 * Math.PI)
+  ctx.lineTo(x + r, y + h)
+  ctx.arc(x + r, y + r, r, 0.5 * Math.PI, 1.5 * Math.PI)
+  ctx.closePath()
 }
 
-// 画一帧。box：按钮在画布里的位置与大小；palette：几种 [r,g,b]（见 ambient.glintPalette）
-// 整圈都画（Xik：线要从头到尾、有渐变），颜色整圈连续流动；亮度有深、浅两段在绕（LOBES），最淡处也不太淡。
-// 光一层芯加三层越来越宽、越来越淡的晕（Apple 的做法是一层清晰的芯外面套几层越来越虚的光）；
-// 不用 shadowBlur / filter：小程序画布不一定支持，而且每段都开太费。
-// 每 2 个采样点并成一笔画（4 点一笔时亮度一截一截地跳，实测）
-function drawFrame(ctx, box, now, palette) {
-  const pts = samplePath(box.x, box.y, box.w, box.h, now)
-  const at = timeline(pts)
-  const total = at[at.length - 1]
-  const head = ((now % PERIOD) / PERIOD) * total
-  const n = pts.length - 1
-  // 深、浅两段亮处一起绕：各有自己的光头，身后渐渐淡下去；某点取两段里亮的那一份
-  const lobeAt = (k) => { // 返回 [亮度 0~1, 波浪强度 0~1]
-    let lit = 0
-    let ripple = 0
-    for (const lobe of LOBES) {
-      let back = head - lobe.at * total - at[k]
-      back = ((back % total) + total) % total
-      const u = back / total
-      lit = Math.max(lit, lobe.amp * smooth(0, 0.05, u) * Math.exp(-u / lobe.tail))
-      ripple = Math.max(ripple, lobe.amp * smooth(0, 0.09, u) * Math.exp(-u / RIPPLE_DECAY))
-    }
-    return [lit, ripple]
-  }
-  // 波浪跟着光走（Xik：经过下边缘时才变成曲线）：光头刚走过的地方起伏最大，往后慢慢平复
-  for (let k = 0; k <= n; k++) {
-    const p = pts[k]
-    if (p.bottom) p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * lobeAt(k)[1])
-  }
-  const strokes = []
-  for (let k = 0; k < n; k += 2) {
-    const end = Math.min(n, k + 2)
-    const mid = Math.min(n - 1, k + 1)
-    const a = FLOOR + (1 - FLOOR) * lobeAt(mid)[0]
-    // 颜色按“沿行进方向的位置”取，所以色带随光一起逆时针流
-    const rgb = colorAt(palette, at[mid] / total, now).join(',')
-    strokes.push([k, end, a, rgb])
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`
+
+// 画一帧。box：按钮在画布里的位置与大小；palette：三种 [r,g,b]（ambient.glintPalette）；dark：深色模式
+function drawFrame(ctx, box, now, palette, dark) {
+  const blobs = BLOBS.map((_, i) => blobAt(box, i, now))
+  const col = (i) => palette[i % palette.length]
+  // 浓度：浅色底上是墨，压得很淡；深色底上是光雾，略浓一点
+  // 浅色底上墨一浓就像污渍（实测），所以只留一层很淡、晕得很开的染色，主角交给边上的流光
+  const inner = dark ? 0.15 : 0.06
+  const rimBase = dark ? 0.14 : 0.1
+  const rimGain = dark ? 0.8 : 0.78
+  const bloom = dark ? 0.12 : 0.07
+
+  // 1. 玻璃里的墨：三团径向渐变，裁在胶囊里；边缘分几段衰减，晕得软
+  ctx.save()
+  pillPath(ctx, box)
+  ctx.clip()
+  blobs.forEach((b, i) => {
+    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.35)
+    const c = col(i)
+    g.addColorStop(0, rgba(c, inner))
+    g.addColorStop(0.4, rgba(c, inner * 0.7))
+    g.addColorStop(0.75, rgba(c, inner * 0.2))
+    g.addColorStop(1, rgba(c, 0))
+    ctx.fillStyle = g
+    ctx.fillRect(box.x, box.y, box.w, box.h)
+  })
+  ctx.restore()
+
+  // 2. 边：每一小段的亮度和颜色由附近的墨团决定（高斯衰减，三团加权），所以光是连续流过去的
+  const pts = outline(box)
+  const sigma = box.h * 0.55
+  const segs = []
+  for (let k = 0; k < pts.length - 1; k += 2) {
+    const p = pts[Math.min(pts.length - 1, k + 1)]
+    let sum = 0
+    const mix = [0, 0, 0]
+    blobs.forEach((b, i) => {
+      const d = Math.hypot(p.x - b.x, p.y - b.y)
+      const wgt = Math.exp(-(d * d) / (sigma * sigma)) * (b.r / box.h)
+      sum += wgt
+      const c = col(i)
+      mix[0] += c[0] * wgt
+      mix[1] += c[1] * wgt
+      mix[2] += c[2] * wgt
+    })
+    const c = sum > 1e-4 ? mix.map((v) => Math.round(v / sum)) : col(0)
+    segs.push({ k, end: Math.min(pts.length - 1, k + 2), c, s: Math.min(1, sum) })
   }
   // 平头：相邻两笔首尾正好接上，不重叠（圆头会在接缝处叠出一串深色小点，实测）
   ctx.lineCap = 'butt'
   ctx.lineJoin = 'round'
-  const core = Math.max(1, box.h * 0.04)
-  const pass = (width, alpha, grow) => {
-    for (const [k, end, a, rgb] of strokes) {
-      ctx.lineWidth = width * (grow ? 0.75 + 0.5 * a : 1)
-      ctx.strokeStyle = `rgba(${rgb},${Math.min(1, a * alpha).toFixed(3)})`
+  const stroke = (width, alphaOf) => {
+    ctx.lineWidth = width
+    for (const sg of segs) {
+      const a = alphaOf(sg.s)
+      if (a < 0.004) continue
+      ctx.strokeStyle = rgba(sg.c, a)
       ctx.beginPath()
-      ctx.moveTo(pts[k].x, pts[k].y)
-      for (let q = k + 1; q <= end; q++) ctx.lineTo(pts[q].x, pts[q].y)
+      ctx.moveTo(pts[sg.k].x, pts[sg.k].y)
+      for (let q = sg.k + 1; q <= sg.end; q++) ctx.lineTo(pts[q].x, pts[q].y)
       ctx.stroke()
     }
   }
-  pass(box.h * 0.4, 0.03, false)
-  pass(box.h * 0.24, 0.07, false)
-  pass(box.h * 0.12, 0.17, true)
-  pass(core, 1, true)
+  // 边外的微光：只在被墨染到的地方透出来（宽而淡的两层，不超出画布留的边距）
+  stroke(box.h * 0.4, (s) => bloom * 0.45 * s * s)
+  stroke(box.h * 0.2, (s) => bloom * s * s)
+  // 边本身：一条细线，平时很淡，被染到的地方亮起来
+  stroke(Math.max(1, box.h * 0.04), (s) => rimBase + rimGain * s)
 }
 
-module.exports = { PERIOD, samplePath, timeline, waveOffset, colorAt, drawFrame }
+module.exports = { PERIOD, BLOBS, outline, blobAt, drawFrame }
 
 }
 defs["utils/liuren-display.js"] = function (module, exports, require) {
