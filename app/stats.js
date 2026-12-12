@@ -13,11 +13,12 @@
 
   const query = new URLSearchParams(location.search)
   const KINDS = { meihua: '梅花', liuren: '六壬', xlr: '小六壬', calendar: '时令' }
-  const path = query.get('s') ? `/share/${KINDS[query.get('p')] || '其他'}` : '/'
+  // 扫导出图上的码进来（?pbc=卦码，卦码里有用户的备注）单独记成 /scan，卦码本身不报
+  const path = query.get('pbc') ? '/scan' : query.get('s') ? `/share/${KINDS[query.get('p')] || '其他'}` : '/'
 
   window.goatcounter = { no_onload: true }
   const count = () => {
-    if (/[?&]q=/.test(location.search)) return
+    if (/[?&](q|pbc)=/.test(location.search)) return
     if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path, title: 'PBlossom' })
   }
   const script = document.createElement('script')

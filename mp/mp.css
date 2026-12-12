@@ -2776,4 +2776,4 @@
 .wx-close { color: var(--ink); font-size: calc(24 * var(--rpx)); padding: calc(8 * var(--rpx)) 0 calc(8 * var(--rpx)) calc(24 * var(--rpx)); }
 .wx-full .wx-modern { padding-left: calc(66 * var(--rpx)); }
 .wx-full .wx-row { border-bottom: calc(1 * var(--rpx)) solid var(--hairline); padding: calc(12 * var(--rpx)) 0; }
-.wx-src { color: var(--subtle); font-size: calc(20 * var(--rpx)); margin-top: calc(16 * var(--rpx)); }
+.wx-src { color: var(--subtle); font-size: calc(20 * var(--rpx)); margin-top: calc(16 * var(--rpx)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

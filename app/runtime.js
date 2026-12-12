@@ -8,6 +8,7 @@
   // 安卓版（Capacitor 壳）在 runtime 之前放好 window.PBHost，把复制、保存、震动、深浅色交给系统；
   // 网页上没有它，下面每处都照原来的浏览器做法
   const host = window.PBHost || null
+  const PUBLIC_URL = 'https://wjsgzz.github.io/PBlossom/'
   // 最近一次是用鼠标、手指还是键盘操作的：菜单据此决定要不要先把焦点放在第一项
   let lastPointer = 'mouse'
   document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse' }, true)
@@ -478,6 +479,28 @@
     const state = reactive(raw)
 
     const page = { _shareCodePath: new URL('assets/miniprogram-code.jpg', document.baseURI).href }
+    // 网页导出图底部放网页二维码（Xik 2026-12-12）：小程序下架期间小程序码扫出来是停用页，而且它只能进首页。
+    // 结果页编成 ?pbc=<卦码>，扫了就和“从剪贴板导入”一样排出同一卦、存进往昔；时令等没有卦码的，用分享链接。
+    // 码永远指向公开网址，不管图是在哪里生成的
+    page._ownShareCode = (model) => {
+      if (!window.qrcode) return null
+      let query = ''
+      try {
+        const rec = page.data.resultMode && page.getCurrentCastRecord()
+        if (rec) query = 'pbc=' + mp.require('utils/cast-code.js').encode(mp.require('utils/cast-code.js').fromRecord(rec))
+      } catch (err) { query = '' }
+      if (!query) query = String(new URLSearchParams(page.getShareParams()))
+      const qr = window.qrcode(0, 'M')
+      qr.addData(PUBLIC_URL + (query ? '?' + query : ''), 'Byte')
+      qr.make()
+      const n = qr.getModuleCount(), cell = 8, quiet = 0
+      const c = document.createElement('canvas')
+      c.width = c.height = (n + quiet * 2) * cell
+      const g = c.getContext('2d')
+      g.fillStyle = model.dark ? '#FFFFFF' : '#000000'
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell)
+      return c
+    }
     Object.keys(def).forEach((k) => { if (k !== 'data') page[k] = typeof def[k] === 'function' ? def[k].bind(page) : def[k] })
     page.data = raw
     page.setData = function (patch, cb) {
@@ -758,7 +781,7 @@
 
     const query = Object.fromEntries(new URLSearchParams(location.search))
     // 分享链接只用一次：进入后把地址栏的参数去掉，刷新时不会再导入一次
-    if (query.s) history.replaceState(null, '', location.pathname)
+    if (query.s || query.pbc) history.replaceState(null, '', location.pathname)
     page.onLoad(query)
     if (page.onShow) page.onShow()
     if (page.onReady) page.onReady()
