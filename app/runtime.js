@@ -495,11 +495,17 @@
     page._ownShareCode = (model) => {
       if (!window.qrcode) return null
       const params = page.getShareLinkParams()
-      // 扫码进来的多带一个 src=qr，统计里和点链接进来的分开记
-      const query = String(new URLSearchParams(params.pbc ? { pbc: params.pbc, src: 'qr' } : params))
       // 纠错取 L：码点少一圈、每格更大，缩小后也扫得出；海报是屏幕图，不怕污损
       const qr = window.qrcode(0, 'L')
-      qr.addData(PUBLIC_URL + (query ? '?' + query : ''), 'Byte')
+      if (params.pbc) {
+        // 卦码全是大写字母和数字，单独按“字母数字模式”编（每字 5.5 位，按字节是 8 位），
+        // 同样一模一样的内容，码从 49 格缩到 41 格，每格大约大 1.2 倍（2026-12-12）。参数名用 qr，统计里记成扫码
+        qr.addData(PUBLIC_URL + '?qr=', 'Byte')
+        qr.addData(params.pbc, 'Alphanumeric')
+      } else {
+        const query = String(new URLSearchParams(params))
+        qr.addData(PUBLIC_URL + (query ? '?' + query : ''), 'Byte')
+      }
       qr.make()
       const n = qr.getModuleCount(), cell = 8, quiet = 0
       const c = document.createElement('canvas')
@@ -789,6 +795,8 @@
 
     const query = Object.fromEntries(new URLSearchParams(location.search))
     // 分享链接只用一次：进入后把地址栏的参数去掉，刷新时不会再导入一次
+    // 扫导出图的码进来是 ?qr=卦码，和 ?pbc= 一样导入
+    if (query.qr && !query.pbc) query.pbc = query.qr
     if (query.s || query.pbc) history.replaceState(null, '', location.pathname)
     page.onLoad(query)
     if (page.onShow) page.onShow()
