@@ -5187,6 +5187,8 @@ const SUMMARY = {
   官鬼: { 旺: '压力到最后仍在，好在你顶得住', 相: '压力到最后仍在，幸有外力可以化解', 休: '压力到最后仍在，你又在耗，避开锋芒', 囚: '压力大而力不足，宜退一步守', 死: '压力大，你又最弱，宜守待时' },
 }
 const SUMMARY_EMPTY = '此事一时还落不了地：'
+// 发用空、中末两传都实：起头那件落空，后面另有着落（G1“忧喜皆不成”、弹射“空亡发用，动作尤虚”；只改说法不动分，神秘学 2026-12-12，5-21 伏吟课）
+const START_EMPTY = '起头那件多半落空，后面另有着落：'
 
 const mapScore = (t) => 2.5 + 2.5 * Math.tanh(t / SCALE)
 const round1 = (x) => Math.floor(x * 10 + 0.5 + 1e-9) / 10
@@ -5337,11 +5339,13 @@ function scoreLiuren(data) {
   const tags = []
   if (p.courseTypes.indexOf('返吟课') >= 0) tags.push('往复')
   if (p.courseTypes.indexOf('伏吟课') >= 0) tags.push('静守')
-  if (t[0].keep < 1 || endEmpty) tags.push('虚而未实')
+  const startOnly = t[0].keep < 1 && t[1].keep === 1 && !endEmpty
+  if (startOnly) tags.push('起头落空')
+  else if (t[0].keep < 1 || endEmpty) tags.push('虚而未实')
 
   return {
     score, grade: gradeOf(score), raw, T, C, E, F, K, capped, nobleEmpty,
-    text: (endEmpty ? SUMMARY_EMPTY : '') + SUMMARY[t[2].rel][dayState] + '。',
+    text: (endEmpty ? SUMMARY_EMPTY : startOnly ? START_EMPTY : '') + SUMMARY[t[2].rel][dayState] + '。',
     dayState, stages, trend, tags, flow,
     parts: { gan: ganShen, zhi: zhiShen, trans: t, weights: w },
     plate: p,
@@ -5356,9 +5360,14 @@ function insights(r) {
   const p = r.plate, fa = r.parts.trans[0]
   const out = []
   const g = fa.general
-  if (g === '贵' || FRONT.indexOf(g) >= 0) out.push({ key: '快慢', text: '这件事动得快，不太会拖。' })
+  // 伏吟主静（象曰“占事静中有动”），与“用在贵前事速成”相冲，课体为先：伏吟不说快（设计稿 2.10，2026-12-12）
+  const fuyin = p.courseTypes.indexOf('伏吟课') >= 0
+  const fanyin = p.courseTypes.indexOf('返吟课') >= 0
+  if (fuyin && (g === '贵' || FRONT.indexOf(g) >= 0)) { /* 不显示 */ }
+  else if (g === '贵' || FRONT.indexOf(g) >= 0) out.push({ key: '快慢', text: '这件事动得快，不太会拖。' })
   else if (BACK.indexOf(g) >= 0) out.push({ key: '快慢', text: '这件事节奏偏慢，要等一阵。' })
-  const gangEarth = p.earthBySky['辰']
+  // 伏吟时天罡永远在辰上、返吟永远在戌上，位置由课体定死，不带这一课的信息：不显示已过未过（设计稿 2.10）
+  const gangEarth = fuyin || fanyin ? null : p.earthBySky['辰']
   if (gangEarth) {
     const k = (ZHI.indexOf(gangEarth) - ZHI.indexOf(p.dayZhi) + 12) % 12
     if (k === 0 || gangEarth === GAN_HOME[p.dayGan]) out.push({ key: '已过未过', text: '一两天内就会见分晓。' })
