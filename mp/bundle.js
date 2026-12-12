@@ -1643,7 +1643,7 @@ Page({
     const v = e.currentTarget.dataset.v
     this.setHistoryFilter({ historyAccSel: this.data.historyAccSel[0] === v ? [] : [v] })
   },
-  clearHistoryTags() { this.setHistoryFilter({ historyTypeSel: [], historyYearSel: [], historyAccSel: [], historyTagSel: [], historyQuery: '' }) },
+  clearHistoryTags() { this.setHistoryFilter({ historyTypeSel: [], historyYearSel: [], historyAccSel: [], historyTagSel: [] }) },
 
   onHistoryQuery(e) { this.setHistoryFilter({ historyQuery: e.detail.value }) },
 
@@ -1653,8 +1653,8 @@ Page({
     const has = (arr, v) => Array.isArray(arr) && arr.indexOf(v) >= 0
     const liu = r.type === 'liuren' || r.type === 'xiaoliuren'
     if (f.historyQuery) {
-      const parts = [r.note || '', r.question || '', r.title || '']
-      ;(r.cards || []).forEach(c => parts.push((c && c.name) || ''))
+      // 梅花只看本卦名：互卦、变卦不显示在列表上，搜「水」时不该冒出看不出关系的卦（Xik 2026-12-12）
+      const parts = [r.note || '', r.question || '', r.title || '', (r.cards && r.cards[0] && r.cards[0].name) || '']
       ;(r.tags || []).forEach(t => parts.push(t))
       if (parts.join(' ').toLowerCase().indexOf(String(f.historyQuery).toLowerCase()) < 0) return false
     }
@@ -10614,7 +10614,7 @@ function itemYear(item) {
 // 往昔搜索：备注（梅花 note，六壬、小六壬 question）、卦名（梅花本、互、变卦，六壬、小六壬的标题）、标签里有这段字就算
 function searchText(item) {
   var parts = [item.note || '', item.question || '', item.title || '']
-  if (item.cards) for (var i = 0; i < item.cards.length; i++) parts.push(item.cards[i] && item.cards[i].name || '')
+  if (item.cards && item.cards[0]) parts.push(item.cards[0].name || '')
   if (item.tags) for (var j = 0; j < item.tags.length; j++) parts.push(item.tags[j])
   return parts.join(' ').toLowerCase()
 }

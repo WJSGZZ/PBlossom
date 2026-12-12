@@ -2553,6 +2553,7 @@
 .icon-check { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2012.5%2010%2017.5%2019%207%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2012.5%2010%2017.5%2019%207%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); }
 .icon-eye-off { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M2.5%2012S6%205.5%2012%205.5c1.7%200%203.2.5%204.5%201.2M21.5%2012S18%2018.5%2012%2018.5c-1.7%200-3.2-.5-4.5-1.2%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9.6%2014.4a3.2%203.2%200%200%201%204.8-4.8M4%2020%2020%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M2.5%2012S6%205.5%2012%205.5c1.7%200%203.2.5%204.5%201.2M21.5%2012S18%2018.5%2012%2018.5c-1.7%200-3.2-.5-4.5-1.2%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9.6%2014.4a3.2%203.2%200%200%201%204.8-4.8M4%2020%2020%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); }
 .icon-filter { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%206h16M7%2012h10M10%2018h4%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%206h16M7%2012h10M10%2018h4%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); }
+.icon-search { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M16%2016l4%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M16%2016l4%204%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); }
 
 /* ── 标签（结果页与往昔） ── */
 .tag-list {
@@ -2618,9 +2619,11 @@
 }
 .filter-list { flex: 1; min-width: 0; margin-top: 0; }
 /* 搜索框：和胶囊同高、同底色的一长条，占满这一行 */
-.filter-search { height: calc(61 * var(--rpx)); padding: 0 calc(26 * var(--rpx)); border-radius: calc(999 * var(--rpx)); background: var(--fill); }
-.filter-search-ghost { left: calc(26 * var(--rpx)); font-size: calc(28 * var(--rpx)); }
-.filter-search-input { height: calc(61 * var(--rpx)); font-size: calc(28 * var(--rpx)); }
+/* 往昔搜索框：和右上圆钮同高、同玻璃底的胶囊，放在筛选钮左边（Xik 2026-12-12） */
+.history-search { width: calc(248 * var(--rpx)); border-radius: calc(999 * var(--rpx)); justify-content: flex-start; padding: 0 calc(22 * var(--rpx)) 0 calc(20 * var(--rpx)); gap: calc(10 * var(--rpx)); box-sizing: border-box; }
+.history-search .icon { flex-shrink: 0; width: calc(28 * var(--rpx)); height: calc(28 * var(--rpx)); background: var(--subtle); }
+.history-search-ghost { font-size: calc(26 * var(--rpx)); }
+.history-search-input { height: calc(64 * var(--rpx)); font-size: calc(26 * var(--rpx)); }
 .filter-clear { margin-left: auto; }
 
 /* “清除”一直占着位置，没选东西时淡掉、不可点：选、取消时胶囊不会换行跳动 */

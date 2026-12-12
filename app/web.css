@@ -549,3 +549,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 三个数字格是 type=number（为了 iPhone 键盘上有“下一项”）：去掉电脑浏览器自带的上下小箭头 */
 .tile-input::-webkit-outer-spin-button, .tile-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .tile-input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+/* 往昔搜索框借用圆钮的玻璃底，但它是输入框：点按、悬停都不缩放、不上浮 */
+.circle-btn.history-search:active, .circle-btn.history-search:hover { transform: none; opacity: 1; }
+@media (min-width: 768px) { .history-search { width: 240px; } }
