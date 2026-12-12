@@ -9230,17 +9230,59 @@ function rule(p, x, y, w) {
   p.rect(x, y, w, 0.5, C.hairline)
 }
 
-// 大标题 + 副标题 + 一小段主题色短线（与时令分享图的日期区一致）
-function hero(p, x, y, w, title, subtitle) {
+// 大标题右边的用户标签（Xik 2026-12-12：和往昔列表一样放在卦名右边，不再挤在时间下面）：
+// 墨色实底胶囊，竖直方向按标题墨迹的中线对齐；一行放不下就在标题右边折成两行，再放不下就整组挪到标题下面一行。
+// 返回标签要占的额外高度（放在标题右边时为 0）
+const TITLE_TAG = 12, TAG_GAP = 6, TAG_ROW = TITLE_TAG + 5
+function titleTags(p, tags, x, y, w, title, size) {
+  if (!tags || !tags.length) return 0
+  p.font(size, 700)
+  const k = p.ink(title)
+  const titleR = x + (k ? k.r : p.width(title))
+  const mid = y + (k ? (k.t + k.b) / 2 : size / 2)
+  const widths = tags.map((t) => { p.font(TITLE_TAG, 400); return p.width(t) + TITLE_TAG + 1 })
+  const rowsIn = (maxW) => {
+    const rows = [[]]
+    let used = 0
+    widths.forEach((tw, i) => {
+      if (rows[rows.length - 1].length && used + TAG_GAP + tw > maxW) { rows.push([]); used = 0 }
+      used += (rows[rows.length - 1].length ? TAG_GAP : 0) + tw
+      rows[rows.length - 1].push(i)
+    })
+    return rows
+  }
+  const left = titleR + 14
+  const beside = rowsIn(x + w - left)
+  const fits = widths.every((tw) => tw <= x + w - left) && beside.length <= 2
+  const rows = fits ? beside : rowsIn(w)
+  const h = rows.length * TAG_ROW + (rows.length - 1) * 4
+  const top = fits ? mid - h / 2 : y + size + 14
+  rows.forEach((row, r) => {
+    let tx = fits ? left : x
+    const rm = top + r * (TAG_ROW + 4) + TAG_ROW / 2
+    row.forEach((i) => { pillTag(p, tags[i], tx, rm, TITLE_TAG, true); tx += widths[i] + TAG_GAP })
+  })
+  return fits ? 0 : h + 10
+}
+
+// 大标题 + 副标题 + 一小段主题色短线（与时令分享图的日期区一致）。
+// 返回 h：这一块的高度；mid：标题墨迹顶到副标题底的中线（右上角二维码按它居中，Xik 2026-12-12）
+function hero(p, x, y, w, title, subtitle, tags) {
   p.text(title, x, y, { size: 40, weight: 700, color: C.ink })
-  let h = 50
+  p.font(40, 700)
+  const k = p.ink(title)
+  let h = 50 + titleTags(p, tags, x, y, w, title, 40)
+  let bottom = y + (k ? k.b : 40)
   if (subtitle) {
     h += 6
-    h += p.wrap(subtitle, x, y + h, w, { size: 14, lineHeight: 1.5, color: C.subtle, family: SERIF })
+    const sh = p.wrap(subtitle, x, y + h, w, { size: 14, lineHeight: 1.5, color: C.subtle, family: SERIF })
+    bottom = y + h + sh - 4
+    h += sh
   }
+  const mid = (y + (k ? k.t : 0) + bottom) / 2
   h += 20
   p.rect(x, y + h, 32, 2, rgba(p.accent, 0.75))
-  return h + 2
+  return { h: h + 2, mid }
 }
 
 // 小节标题：主题色小标题 + 右侧宽字距英文
@@ -9306,12 +9348,15 @@ function signature(p, width, y) {
   return y + shareCode.footHeight(p.shareCode)
 }
 
-// 右上角二维码（只有网页给 p.qr）：与大标题顶边对齐、贴右边距；返回标题这一块要让出的宽度
-function cornerQr(p, W, top) {
-  if (!p.qr) return 0
+// 右上角二维码（只有网页给 p.qr）：码连下面一行小字，整块按 mid（标题这一块的中线）上下居中，贴右边距；
+// 不高过 minTop（顶行留给时间）。返回码这一块的底边；没有码时返回 null
+function cornerQr(p, W, mid, minTop) {
+  if (!p.qr) return null
+  const top = Math.max(minTop, mid - shareCode.QR_H / 2)
   if (!p.dry) shareCode.drawCorner(p.ctx, p.qr, W - INSET - 6, top, p.dark)
-  return shareCode.QR + 16
+  return top + shareCode.QR_H
 }
+const QR_SPACE = shareCode.QR + 16 // 标题这一块给码让出的宽度
 
 // 问事：所问之事一段；没写时淡淡写“暂无”（梅花海报的问事固定占左栏一格，版式不随有没有问事而变）
 function noteBlock(p, x, y, w, label, note) {
@@ -9604,11 +9649,12 @@ function drawMeihua(p, m) {
   const W = solo ? MEIHUA_SOLO_WIDTH : MEIHUA_WIDTH, x = INSET + 6, w = W - (INSET + 6) * 2
   const colW = solo ? W - INSET * 2 : (W - INSET * 2 - COL_GAP) / 2
   const cols = [INSET, INSET + colW + COL_GAP]
-  let y = topLine(p, W, '梅花 · MEIHUA', m.timestamp, m.tags || [])
-  y += 16
+  const top0 = topLine(p, W, '梅花 · MEIHUA', m.timestamp)
+  let y = top0 + 16
   const [ben, bian, hu] = m.cards
-  const qrW = cornerQr(p, W, y)
-  y += Math.max(hero(p, x, y, w - qrW, ben.name, `${bian.title} ${bian.name}　${hu.title} ${hu.name}`), qrW ? shareCode.QR_H : 0)
+  const hr = hero(p, x, y, w - (p.qr ? QR_SPACE : 0), ben.name, `${bian.title} ${bian.name}　${hu.title} ${hu.name}`, m.tags)
+  const qrBottom = cornerQr(p, W, hr.mid, top0)
+  y = Math.max(y + hr.h, qrBottom || 0)
   y += 24
   // 两栏底边对齐：先量出每栏的卡片高度，较矮一栏的最后一张卡片拉长到与另一栏齐平
   const blocks = [[], []]
@@ -9733,10 +9779,11 @@ function infoRows(p, m, x, top, w, gap = 10) {
 function drawLiuren(p, m) {
   const W = LIUREN_WIDTH, x = INSET + 6, w = W - (INSET + 6) * 2
   const bx = INSET, bw = W - INSET * 2
-  let y = topLine(p, W, '六壬 · LIUREN', m.stamp, m.tags || [])
-  y += 16
-  const qrW = cornerQr(p, W, y)
-  y += Math.max(hero(p, x, y, w - qrW, m.title, m.subtitle), qrW ? shareCode.QR_H : 0)
+  const top0 = topLine(p, W, '六壬 · LIUREN', m.stamp)
+  let y = top0 + 16
+  const hr = hero(p, x, y, w - (p.qr ? QR_SPACE : 0), m.title, m.subtitle, m.tags)
+  const qrBottom = cornerQr(p, W, hr.mid, top0)
+  y = Math.max(y + hr.h, qrBottom || 0)
   y += 24
 
   // 四柱在左，时间在右，中间一条竖线
@@ -9798,13 +9845,16 @@ function drawXiaoliuren(p, m) {
   const W = XLR_WIDTH, x = INSET + 6, w = W - (INSET + 6) * 2
   const bx = INSET, bw = W - INSET * 2, cx = bx + PANEL_PAD, cw = bw - PANEL_PAD * 2
   const pl = m.palace
-  let y = topLine(p, W, '小六壬 · XIAOLIUREN', m.stamp, m.tags || [])
-  y += 22
-  // 右上角的码与宫名大字同一顶边；码连小字比宫名一行高，有码时这一行跟着加高，下面那行字不会压到码
-  cornerQr(p, W, y)
-  // 落宫：大字宫名，下面五行六神，再一句白话（与结果页顶部同序）
+  const top0 = topLine(p, W, '小六壬 · XIAOLIUREN', m.stamp)
+  let y = top0 + 22
+  // 落宫：大字宫名（右边是用户标签），下面五行六神，再一句白话（与结果页顶部同序）
   p.text(pl.name, x, y, { size: 64, weight: 700, color: C.ink })
-  y += p.qr ? Math.max(80, shareCode.QR_H + 6) : 80
+  y += titleTags(p, m.tags, x, y, w - (p.qr ? QR_SPACE : 0), pl.name, 64)
+  // 右上角的码按宫名墨迹的中线居中；码比宫名高，下面那行字让到码的下面，不会压到码
+  p.font(64, 700)
+  const pk = p.ink(pl.name)
+  const qrBottom = cornerQr(p, W, top0 + 22 + (pk ? (pk.t + pk.b) / 2 : 32), top0)
+  y = Math.max(y + 80, qrBottom ? qrBottom + 6 : 0)
   p.text(`${pl.element} · ${pl.god} · ${pl.gist}`, x, y, { size: 15, color: C.subtle, family: SERIF })
   y += 34
   y += p.wrap(pl.plain, x, y, w, { size: 22, lineHeight: 1.4, color: C.ink })
