@@ -27,7 +27,7 @@ html, .mp-root, .content-scroll, .history-scroll { touch-action: pan-x pan-y; }
 }
 @font-face {
   font-family: "PBlossomSerif";
-  src: url("../assets/fonts/PBlossomSerif.woff?v=b9792cc9") format("woff");
+  src: url("../assets/fonts/PBlossomSerif.woff?v=39a51dff") format("woff");
   font-weight: 300 700;
   font-display: swap;
 }
@@ -51,7 +51,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* 小程序的滚动区高 100vh。手机浏览器里 100vh 是工具栏收起后的最大高度，比实际看得到的高，
    最下面一截会藏在浏览器的地址栏、工具栏后面拉不出来；改用实际可见高度（dvh），老浏览器仍用 vh */
 .content-scroll { height: 100vh; height: 100dvh; }
-/* 手机网页：浏览器的地址栏、工具栏占掉上下一截，可见高度比小程序短，启新一屏放不下就能上下滑，开始按钮还被底栏挡住
+/* 手机网页：浏览器的地址栏、工具栏占掉上下一截，可见高度比小程序短，今朝一屏放不下就能上下滑，开始按钮还被底栏挡住
    （Xik 2026-12-11）。可见高度不够时整体按比例缩小，高度够时不变。按三种方式里最高的六壬算（2026-12-12 实测：
    开始按钮下沿 梅花 1106、小六壬 1131、六壬 1198rpx，加底栏留白 136rpx），另有页头 40px、底栏下 28px，任何手机都一屏放下、不能滑。
    用 svh（工具栏展开时的可见高度），滚动时工具栏收起不会让排版跳；电脑上另有规则（下面 min-width: 900px） */
@@ -206,7 +206,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .web-sidebar { display: none; }
 
 @media (min-width: 900px) {
-  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，启新这类页面一屏放得下。
+  /* 尺寸跟着窗口高度走：矮屏略小、高屏略大，今朝这类页面一屏放得下。
      --frame 是所有页面共用的内容区宽度，--top 是页头的固定位置：每一页的标题都在同一个地方 */
   .mp-root {
     --rpx: clamp(0.6px, calc(100vh / 1150), 0.8px);
@@ -328,7 +328,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ── 电脑宽屏（宽于 1100px）：两栏。结果页、时令、常见问题是瀑布流（卡片占几行由 app/layout.js 按高度算） ── */
 @media (min-width: 1100px) {
-  /* 启新右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
+  /* 今朝右栏：此刻卡片按小程序比例缩小（--now-scale），高度不超过标题；--aside 是右栏宽度，
      往昔的筛选框用同样的左栏宽度，两页的切换框在同一位置、同样大小 */
   .mp-root { --now-scale: 0.63; --aside: calc(638 * var(--rpx) * var(--now-scale)); --gap-x: 40px; }
   .history-head > .segmented { width: calc(100% - var(--aside) - var(--gap-x)); }
@@ -347,7 +347,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .page > .stack:has(> .faq-panel) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .page > .stack > .page-header { grid-column: 1 / -1; }
 
-  /* 启新：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
+  /* 今朝：左边一栏是起卦的操作区（切换框和下面的表单同宽）；右边一栏放此刻四柱和六壬的高级设置。
      表单的外层（.form-swap）和高级设置那块面板在电脑上不占盒子（display: contents），
      里面的卡片直接排进这张两栏网格，高级设置展开的内容才能放到右栏 */
   .page > .stack:has(> .now-strip) {

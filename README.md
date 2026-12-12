@@ -39,7 +39,7 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 网页版与小程序是同一套代码：排盘算法、界面和导出图片都与小程序一致；结论、应期和梅花物象只在网页版显示。记录只保存在你自己的浏览器里，不会上传。
 
 ## 功能简介
-- **启新** (Begin)：三种方法任选，默认按当前时间，也可在高级设置中指定日期和时间，复现历史卦例。
+- **今朝** (Begin)：三种方法任选，默认按当前时间，也可在高级设置中指定日期和时间，复现历史卦例。
   - **梅花**：三个数起卦，推演本卦、变卦、互卦，以及它们与年月日时干支的生克关系。
   - **小六壬**：按时间或三个数落宫。
   - **六壬**（Beta）：大六壬排盘，支持真太阳时校正，给出天地盘、四课、三传与课体。
@@ -80,8 +80,8 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 侧边导航，双栏排版。
 
 <div align="center">
-  <img width="1280" src="pictures/web/calc.jpg" alt="启新：输入 8、1、1，高级设置收起"/>
-  <p><strong>启新</strong></p>
+  <img width="1280" src="pictures/web/calc.jpg" alt="今朝：输入 8、1、1，高级设置收起"/>
+  <p><strong>今朝</strong></p>
 <table>
   <tr>
     <td align="center" valign="top"><img src="pictures/web/meihua.jpg" width="420" alt="梅花结果：地天泰，含结论、应期与物象"/></td>
@@ -116,13 +116,13 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 <div align="center">
 <table>
   <tr>
-    <td align="center" valign="top"><img src="pictures/phone/calc.jpg" width="190" alt="手机启新"/></td>
+    <td align="center" valign="top"><img src="pictures/phone/calc.jpg" width="190" alt="手机今朝"/></td>
     <td align="center" valign="top"><img src="pictures/phone/meihua.jpg" width="190" alt="手机梅花结论与应期"/></td>
     <td align="center" valign="top"><img src="pictures/phone/liuren.jpg" width="190" alt="手机六壬结论"/></td>
     <td align="center" valign="top"><img src="pictures/phone/history.jpg" width="190" alt="手机往昔：筛选与搜索"/></td>
   </tr>
   <tr>
-    <td align="center"><strong>启新</strong></td>
+    <td align="center"><strong>今朝</strong></td>
     <td align="center"><strong>梅花结论</strong></td>
     <td align="center"><strong>六壬结论</strong></td>
     <td align="center"><strong>往昔搜索</strong></td>

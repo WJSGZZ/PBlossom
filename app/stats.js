@@ -13,8 +13,8 @@
 
   const query = new URLSearchParams(location.search)
   const KINDS = { meihua: '梅花', liuren: '六壬', xlr: '小六壬', calendar: '时令' }
-  // 扫导出图上的码进来（?pbc=卦码，卦码里有用户的备注）单独记成 /scan，卦码本身不报
-  const path = query.get('pbc') ? '/scan' : query.get('s') ? `/share/${KINDS[query.get('p')] || '其他'}` : '/'
+  // 带卦码进来的（?pbc=卦码，卦码里有用户的备注）：扫导出图的码记成 /scan，点分享链接记成 /link，卦码本身不报
+  const path = query.get('pbc') ? (query.get('src') === 'qr' ? '/scan' : '/link') : query.get('s') ? `/share/${KINDS[query.get('p')] || '其他'}` : '/'
 
   window.goatcounter = { no_onload: true }
   const count = () => {

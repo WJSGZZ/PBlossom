@@ -9,6 +9,13 @@
   // 网页上没有它，下面每处都照原来的浏览器做法
   const host = window.PBHost || null
   const PUBLIC_URL = 'https://wjsgzz.github.io/PBlossom/'
+  // 分享链接：结果页带卦码（打开即同一卦），其他页面带原来的分享参数；在本机或宿主里生成的也指向能打开的网址
+  const shareLink = () => {
+    const page = window.__page
+    const base = host && host.publicURL ? host.publicURL : /^https?:\/\/(localhost|127\.)/.test(location.origin) ? PUBLIC_URL : location.origin + location.pathname
+    const query = String(new URLSearchParams(page.getShareLinkParams()))
+    return base + (query ? '?' + query : '')
+  }
   // 最近一次是用鼠标、手指还是键盘操作的：菜单据此决定要不要先把焦点放在第一项
   let lastPointer = 'mouse'
   document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse' }, true)
@@ -176,6 +183,7 @@
         <div class="web-image-actions lg">
           <button class="web-image-btn" data-a="save">${host ? '保存或分享' : '下载图片'}</button>
           ${!host && navigator.clipboard && window.ClipboardItem ? '<button class="web-image-btn" data-a="copy">复制图片</button>' : ''}
+          <button class="web-image-btn" data-a="link">复制链接</button>
         </div>
       </div>`)
     // 不设“关闭”按钮：点图片和按钮以外的任何地方、或按 Esc 就关掉
@@ -194,6 +202,8 @@
         a.download = `PBlossom-${new Date().toISOString().slice(0, 10)}.png`
         a.click()
       }
+      // 海报上放不了链接：发完图顺手把链接贴在后面，对方点开就是同一卦（Xik 2026-12-12）
+      if (b.dataset.a === 'link') { wx.setClipboardData({ data: shareLink(), success: () => toast('链接已复制') }); return }
       if (b.dataset.a === 'copy') {
         try {
           const blob = await (await fetch(url)).blob()
@@ -484,12 +494,9 @@
     // 码永远指向公开网址，不管图是在哪里生成的
     page._ownShareCode = (model) => {
       if (!window.qrcode) return null
-      let query = ''
-      try {
-        const rec = page.data.resultMode && page.getCurrentCastRecord()
-        if (rec) query = 'pbc=' + mp.require('utils/cast-code.js').encode(mp.require('utils/cast-code.js').fromRecord(rec))
-      } catch (err) { query = '' }
-      if (!query) query = String(new URLSearchParams(page.getShareParams()))
+      const params = page.getShareLinkParams()
+      // 扫码进来的多带一个 src=qr，统计里和点链接进来的分开记
+      const query = String(new URLSearchParams(params.pbc ? { pbc: params.pbc, src: 'qr' } : params))
       const qr = window.qrcode(0, 'M')
       qr.addData(PUBLIC_URL + (query ? '?' + query : ''), 'Byte')
       qr.make()
@@ -607,7 +614,7 @@
       // 分享链接：手机上交给系统分享面板（微信、信息、备忘录……），对方打开就是这一卦；
       // 电脑上没有分享面板，复制链接（Xik 2026-12-11：原来叫「复制链接」）
       actions.push(['分享链接', () => {
-        const url = `${host && host.publicURL ? host.publicURL : location.origin + location.pathname}?${new URLSearchParams(page.getShareParams())}`
+        const url = shareLink()
         const copy = () => wx.setClipboardData({ data: url, success: () => toast('链接已复制') })
         if (!host && navigator.share && matchMedia('(pointer: coarse)').matches) {
           navigator.share({ title: 'PBlossom', url }).catch((err) => { if (!err || err.name !== 'AbortError') copy() })
