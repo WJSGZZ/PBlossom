@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/WJSGZZ/PBlossom/releases"><img src="https://img.shields.io/badge/Version-3.5-8A2BE2?style=flat-square" alt="Version 3.5"/></a>
-  <img src="https://img.shields.io/badge/Platform-Web%20%7C%20Mini%20Program-7C9CAE?style=flat-square" alt="Platform Web and Mini Program"/>
+  <img src="https://img.shields.io/badge/Platform-Web-7C9CAE?style=flat-square" alt="Platform Web"/>
   <a href="https://wjsgzz.github.io/PBlossom/"><img src="https://img.shields.io/badge/Web-打开网页版-DA7756?style=flat-square&logo=googlechrome&logoColor=white" alt="Web"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-228B22?style=flat-square&logo=github&logoColor=white" alt="License"/></a>
 </p>
@@ -32,11 +32,10 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 </p>
 
 ## 开始使用
-- **网页**：https://wjsgzz.github.io/PBlossom/ （电脑、手机浏览器都能用）
-- **小程序**：微信搜索 **PBlossom**
+- **网页**：https://wjsgzz.github.io/PBlossom/ （电脑、手机浏览器都能用；手机上可以“添加到主屏幕”，像 App 一样打开）
 - **AI / Agent**：[通过参数链接计算](#ai-与-agent-调用)，获取 JSON 排盘结果。
 
-网页版与小程序是同一套代码：排盘算法、界面和导出图片都与小程序一致；结论、应期和梅花物象只在网页版显示。记录只保存在你自己的浏览器里，不会上传。
+记录只保存在你自己的浏览器里，不会上传。
 
 ## 功能简介
 - **今朝** (Present)：三种方法任选，默认按当前时间，也可在高级设置中指定日期和时间，复现历史卦例。
@@ -111,7 +110,7 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 </div>
 
 ### 手机
-底部导航，排版与小程序一致。
+底部导航，单手就能操作。
 
 <div align="center">
 <table>
@@ -131,7 +130,7 @@ PBlossom 是一款将传统易理逻辑与现代数字化技术相结合的探�
 </div>
 
 ### 导出图片
-结果和时令都能一键导出成图片，直接发给朋友或交给 AI 解读；备注、标签也会一起排进图里，底部附小程序码。
+结果和时令都能一键导出成图片，直接发给朋友或交给 AI 解读；备注、标签也会一起排进图里；图上附二维码，扫一下就能在网页上打开同一个结果。
 
 <div align="center">
 <table>
