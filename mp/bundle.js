@@ -5262,7 +5262,9 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 const PERIOD = 5600 // 走一圈的毫秒数
 const SLOW_BOTTOM = 0.7 // 下边缘上的速度（相对其余部分）
 const WAVE = 0.14 // 波浪振幅占按钮高的比例
-const FLOOR = 0.1 // 整圈最淡处的亮度（光头前面那一点）
+const FLOOR = 0.1 // 整圈最淡处的亮度
+// 几道亮处：at 是在整圈上的位置（比例），amp 是亮度，tail 是身后淡下去的长短
+const LOBES = [{ at: 0, amp: 1, tail: 0.17 }, { at: 0.38, amp: 0.62, tail: 0.11 }, { at: 0.7, amp: 0.42, tail: 0.08 }]
 const RIPPLE_DECAY = 0.14 // 光走过后波浪平复的快慢（按整圈比例）
 const RIPPLE_REST = 0.12 // 平复后剩下的余波
 
@@ -5314,8 +5316,8 @@ function timeline(pts) {
 }
 
 // 画一帧。box：按钮在画布里的位置与大小；rgb：主题色 "r,g,b"；glow：要不要外晕
-// 整圈都画（Xik：线要从头到尾、有渐变），亮度沿路程渐变：光头最亮，往后一路淡下去，绕满一圈回到光头前面时最淡；
-// 光头处再用一小段柔和地接上，首尾亮度连续，不出现一刀切的断口。光头一侧线也稍粗一点。
+// 整圈都画（Xik：线要从头到尾、有渐变），亮度沿路程渐变，有几道亮处（LOBES）；
+// 每道光头处柔和地亮起，不出现一刀切的断口。亮的地方线也稍粗一点。
 // 每 2 个采样点并成一笔画（一圈约一百四十笔；4 点一笔时光头处亮度一截一截地跳，实测），小程序里每帧也画得动
 function drawFrame(ctx, box, now, rgb, glow) {
   const pts = samplePath(box.x, box.y, box.w, box.h, now)
@@ -5323,21 +5325,27 @@ function drawFrame(ctx, box, now, rgb, glow) {
   const total = at[at.length - 1]
   const head = ((now % PERIOD) / PERIOD) * total
   const n = pts.length - 1
-  const level = (k) => { // 第 k 点到光头“身后”的路程比例 u：0 在光头，1 绕满一圈
-    let back = head - at[k]
-    if (back < 0) back += total
-    const u = back / total
-    return FLOOR + (1 - FLOOR) * smooth(0, 0.06, u) * Math.pow(1 - u, 1.35)
+  // 几道亮处一起绕（Xik：渐变不必从头亮到尾，可以渐变几次）：每道各有自己的光头，身后渐渐淡下去；
+  // 一道主光，另外两道更淡，间距故意不均匀，看着不机械。某点的亮度取几道里最亮的那一份
+  const lobeAt = (k) => { // 返回 [亮度 0~1, 波浪强度 0~1]
+    let lit = 0
+    let ripple = 0
+    for (const lobe of LOBES) {
+      let back = head - lobe.at * total - at[k]
+      back = ((back % total) + total) % total
+      const u = back / total
+      lit = Math.max(lit, lobe.amp * smooth(0, 0.05, u) * Math.exp(-u / lobe.tail))
+      ripple = Math.max(ripple, lobe.amp * smooth(0, 0.09, u) * Math.exp(-u / RIPPLE_DECAY))
+    }
+    return [lit, ripple]
   }
+  const level = (k) => FLOOR + (1 - FLOOR) * lobeAt(k)[0]
   // 波浪跟着光走（Xik：经过下边缘时才变成曲线）：光头刚走过的地方起伏最大，往后慢慢平复，
   // 光头前面只留一点点余波；像水面被划过后的涟漪
   for (let k = 0; k <= n; k++) {
     const p = pts[k]
     if (!p.bottom) continue
-    let back = head - at[k]
-    if (back < 0) back += total
-    const u = back / total
-    p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * smooth(0, 0.09, u) * Math.exp(-u / RIPPLE_DECAY))
+    p.y = p.base + p.wave * (RIPPLE_REST + (1 - RIPPLE_REST) * lobeAt(k)[1])
   }
   const strokes = []
   for (let k = 0; k < n; k += 2) {
