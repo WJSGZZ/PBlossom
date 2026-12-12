@@ -5257,7 +5257,7 @@ defs["utils/ai-glint.js"] = function (module, exports, require) {
 // 光分三层：宽而淡的晕、中间一层、细而亮的芯。不用 shadowBlur / filter：小程序画布不一定支持，也省电。
 // 只负责画一帧；什么时候画、画在哪块画布上由页面管（page-factory 的 _aiGlint*）。
 
-const PERIOD = 3000 // 光束绕一圈的毫秒数（匀速）
+const PERIOD = 5000 // 光束绕一圈的毫秒数（匀速；Xik 2026-12-12 嫌 3 秒太快）
 const TAIL = 0.36 // 尾巴占整圈的比例
 const WAVE = 0.24 // 心跳尖峰的高度（占按钮高度）
 
