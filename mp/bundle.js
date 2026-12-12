@@ -5449,14 +5449,15 @@ function scoreLiuren(data) {
     return r
   })
 
-  // 空掉的传，权重按保留系数缩小，挪出的部分按原权重比例分给不空的传；三传全空不挪
-  const w = W_TRANS.map((x, i) => x * t[i].keep)
-  const freed = W_TRANS.reduce((a, x, i) => a + x - w[i], 0)
-  const full = t.map((x) => x.keep === 1)
-  if (freed > 0 && full.some(Boolean)) {
-    const base = W_TRANS.reduce((a, x, i) => a + (full[i] ? x : 0), 0)
-    full.forEach((f, i) => { if (f) w[i] += freed * W_TRANS[i] / base })
-  }
+  // 空亡挪权重只按 G1 原话两种情况（R1，神秘学 2026-12-12，设计稿 2.2、6.3 第 15a 条）：
+  // “初中空推末传”——初、中都空，空掉的部分挪给末传；“中末空取初传”——中、末都空，挪给初传。
+  // 其余情况（只初空、只中空、初末空）一律不挪，各传带着自己的空亡修正留在原位：发用空时初传保住 0.30 权重，
+  // 它的正分空后再减 0.3，这就是“凡值空亡，忧喜皆不成”在分数上的样子。三传全空照旧不挪
+  const empty = t.map((x) => x.keep < 1)
+  const moveTo = empty[0] && empty[1] && !empty[2] ? 2 : (empty[1] && empty[2] && !empty[0] ? 0 : -1)
+  const allEmpty = empty.every(Boolean)
+  const w = moveTo >= 0 || allEmpty ? W_TRANS.map((x, i) => x * t[i].keep) : W_TRANS.slice()
+  if (moveTo >= 0) w[moveTo] += W_TRANS.reduce((a, x, i) => a + x - w[i], 0)
 
   const yaoke = p.courseTypes.indexOf('遥克课') >= 0
   let C = W_GAN * neg(ganShen.s) + W_ZHI * neg(zhiShen.s) + t.reduce((a, x, i) => a + w[i] * neg(x.s), 0)
